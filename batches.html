@@ -518,6 +518,22 @@ const app = initializeApp({
 });
 const db = getFirestore(app);
 
+/* ── FY helpers (self-contained in this module) ── */
+let _activeFY = null;
+async function loadActiveFY(){
+  if(_activeFY) return;
+  try{
+    const snap = await getDoc(doc(db,'settings','general'));
+    _activeFY = snap.exists() ? (snap.data().activeFY||null) : null;
+  }catch(e){}
+  if(!_activeFY){
+    const today = new Date();
+    const y = today.getMonth()>=3 ? today.getFullYear() : today.getFullYear()-1;
+    _activeFY = `${y}-${y+1}`;
+  }
+}
+function fyCol(name){ return collection(db,'fy',_activeFY,name); }
+
 let _enrolBatch = {};
 
 window.enrolAutoFillName = async function(digits){
@@ -636,10 +652,26 @@ window.submitEnrol = async function(){
     // Register phone → name for future autofill
     try { await setDoc(doc(db,'phoneNames',phone),{name,updatedAt:Date.now()},{merge:true}); } catch(e){}
 
-    document.getElementById('enrolSuccess').textContent =
-      `✓ Spot request received, ${name.split(' ')[0]}! Our team will confirm your spot within 24 hours on WhatsApp.`;
-    document.getElementById('enrolSuccess').style.display = 'block';
-    btn.style.display = 'none';
+    // Replace modal content with full success screen
+    const firstName = name.split(' ')[0];
+    const modalBox = document.querySelector('#enrolModal > div');
+    modalBox.innerHTML = `
+      <div style="text-align:center;padding:1.5rem 0">
+        <div style="width:64px;height:64px;border-radius:50%;background:rgba(92,184,122,0.12);border:2px solid #5cb87a;display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem">
+          <svg viewBox="0 0 24 24" width="28" height="28" stroke="#5cb87a" fill="none" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <p style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:0.08em;color:#f0ede6;margin-bottom:0.4rem">YOU'RE IN, ${firstName.toUpperCase()}!</p>
+        <p style="font-size:0.82rem;color:rgba(240,237,230,0.6);line-height:1.7;margin-bottom:1.5rem">
+          Your spot request for <strong style="color:#f0ede6">${_enrolBatch.batchName}</strong> has been received.<br>
+          We'll confirm on WhatsApp within <strong style="color:#f0ede6">24 hours</strong>.
+        </p>
+        <div style="background:#1c1c1c;border:1px solid rgba(255,255,255,0.08);padding:0.9rem 1.1rem;margin-bottom:1.75rem;text-align:left">
+          <p style="font-size:0.65rem;letter-spacing:0.14em;text-transform:uppercase;color:rgba(240,237,230,0.3);margin-bottom:0.5rem">Your details</p>
+          <p style="font-size:0.82rem;color:#f0ede6;margin-bottom:0.2rem">${name} · ${phone}</p>
+          <p style="font-size:0.78rem;color:rgba(240,237,230,0.5)">${plan} plan · Joining ${joinDate}</p>
+        </div>
+        <button onclick="closeEnrolModal()" style="width:100%;background:#bc1f2e;color:#fff;border:none;padding:0.9rem;font-family:'Syne',sans-serif;font-size:0.82rem;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;cursor:pointer">Done</button>
+      </div>`;
 
   } catch(e){
     console.error(e);
