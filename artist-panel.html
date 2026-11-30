@@ -1889,12 +1889,15 @@ window.loadWeekAttendance = async function(){
   if(activeInWeek.length){
     html += `<div style="padding:0.6rem 1rem;background:rgba(92,184,122,0.06);border-bottom:1px solid var(--border);font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--green);font-family:'Syne',sans-serif">Active · ${activeInWeek.length}</div>`;
     html += activeInWeek.map(s=>{
-      const weeksLeft = Math.ceil((s.expiry - new Date()) / (1000*60*60*24*7));
+      // Attendance-based weeks left: total plan weeks − weeks already attended
+      const totalWeeks = (s.subscription==='Weekly' ? 1 : 4) + parseInt(s.extendedDays||0);
+      const attended   = parseInt(s.weeksAttended||0);
+      const weeksLeft  = Math.max(0, totalWeeks - attended);
       const status    = attendance[s.id]||'';
       return `<div class="att-row" onclick="toggleDailyCheck('${s.id}',this)" style="cursor:pointer" title="Tap to check in daily (not saved)">
         <div style="min-width:0;flex:1">
           <p class="att-name">${s.name}</p>
-          <p class="att-phone">${s.phone} · <span style="color:var(--green);font-size:0.65rem">${weeksLeft>0?weeksLeft+' week'+(weeksLeft!==1?'s':'')+' left':'expires this week'}</span></p>
+          <p class="att-phone">${s.phone} · <span style="color:${weeksLeft>0?'var(--green)':'#e57373'};font-size:0.65rem">${weeksLeft>0?weeksLeft+' week'+(weeksLeft!==1?'s':'')+' left':'Membership Expired'}</span></p>
         </div>
         <button class="att-week-btn ${status}" onclick="event.stopPropagation();toggleWeekAtt('${s.id}',this)">
           ${status==='present'?'✓ Present':status==='absent'?'✗ Absent':'Mark Attendance'}
