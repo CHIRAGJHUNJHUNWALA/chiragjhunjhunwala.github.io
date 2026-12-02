@@ -256,6 +256,9 @@ tr:hover td{background:rgba(255,255,255,0.02)}
         <div class="nav-item" onclick="showView('studentSearch')">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Student Search
         </div>
+        <div class="nav-item" onclick="showView('revenue');loadRevenue()">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Revenue
+        </div>
       </div>
       <!-- WORKSHOP ARTIST NAV -->
       <div id="workshopNav" style="display:none">
@@ -444,6 +447,16 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       </div>
     </div>
 
+    <!-- REVENUE VIEW -->
+    <div class="view" id="view-revenue">
+      <div class="page-header">
+        <div><h1 class="page-title">Revenue</h1><p class="page-sub">Monthly payments from students</p></div>
+      </div>
+      <div class="filter-tabs" id="revBatchFilter"></div>
+      <div class="stats-grid" id="revStats" style="margin-bottom:1.5rem"></div>
+      <div id="revTable"></div>
+    </div>
+
   </div>
 </div>
 <div class="modal-backdrop" id="songModal">
@@ -479,6 +492,8 @@ tr:hover td{background:rgba(255,255,255,0.02)}
     </div>
     <div class="modal-body">
       <input type="hidden" id="editStudentId">
+      <input type="hidden" id="isRenewal" value="0">
+      <input type="hidden" id="renewedFromId" value="">
       <div class="form-row">
         <div class="form-group"><label>Full Name *</label><input type="text" id="sName" placeholder="Student name"></div>
           <div class="form-group"><label>WhatsApp Number *</label>
@@ -1222,6 +1237,20 @@ function renderStudentsTable(){
     (s.phone||'').includes(studentSearchQ)
   );
 
+  // Count renewals per phone (for badge)
+  const renewalCount = {};
+  for(const s of data){
+    const ph = s.phone||'_'+s.id;
+    if(s.isRenewal) renewalCount[ph] = (renewalCount[ph]||0)+1;
+  }
+  // Deduplicate: show only the latest-joinDate record per phone
+  const latestByPhone = {};
+  for(const s of data){
+    const ph = s.phone||'_'+s.id;
+    if(!latestByPhone[ph]||(s.joinDate||'')>(latestByPhone[ph].joinDate||'')) latestByPhone[ph]=s;
+  }
+  data = Object.values(latestByPhone).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+
   const active   = data.filter(s=>isStudentActive(s));
   const inactive = data.filter(s=>!isStudentActive(s));
 
@@ -1230,8 +1259,11 @@ function renderStudentsTable(){
     const left = getDaysLeft(s);
     const expiryColor = left<=0?'#e57373':left<=3?'var(--orange)':'var(--muted)';
     const expiryText  = left<=0?'Expired':left<=3?`⚡ ${left}d left`:getExpiryDate(s);
+    const ph = s.phone||'_'+s.id;
+    const rCount = renewalCount[ph]||0;
+    const renewBadge = rCount ? ` <span style="font-size:0.58rem;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.1rem 0.4rem;vertical-align:middle;font-family:'Syne',sans-serif">↻${rCount}</span>` : '';
     return `<tr style="${!act?'background:rgba(229,115,115,0.04)':''}">
-      <td style="color:var(--text)">${s.name||'—'}</td>
+      <td style="color:var(--text)">${s.name||'—'}${renewBadge}</td>
       <td>${s.phone||'—'}</td>
       <td style="font-size:0.75rem">${getBatchName(s.batchId)}</td>
       <td><span class="pill ${s.subscription==='Monthly'?'pill-blue':'pill-yellow'}">${s.subscription||'—'}</span></td>
@@ -1246,7 +1278,7 @@ function renderStudentsTable(){
             <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           </button>
           ${!act?`
-          <button onclick="extendStudent('${s.id}','${(s.name||'').replace(/'/g,"\\'")}','${s.subscription||'Monthly'}')" style="font-size:0.6rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.25rem 0.5rem;cursor:pointer;font-family:'Syne',sans-serif;white-space:nowrap">Extend ↻</button>
+          <button onclick="openRenewStudent('${s.id}')" style="font-size:0.6rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.25rem 0.5rem;cursor:pointer;font-family:'Syne',sans-serif;white-space:nowrap">Renew ↻</button>
           <button onclick="notifyExpiredStudent('${s.id}')" style="font-size:0.6rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#25d366;background:rgba(37,211,102,0.1);border:1px solid rgba(37,211,102,0.3);padding:0.25rem 0.5rem;cursor:pointer;font-family:'Syne',sans-serif;white-space:nowrap">Notify</button>
           `:''}
           <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}','${(s.name||'').replace(/'/g,"\\'")}')">
@@ -1296,6 +1328,8 @@ function renderStudentsTable(){
 window.openAddStudent = function(){
   document.getElementById('studentModalTitle').textContent = 'Add Student';
   document.getElementById('editStudentId').value = '';
+  document.getElementById('isRenewal').value = '0';
+  document.getElementById('renewedFromId').value = '';
   document.getElementById('sName').value      = '';
   document.getElementById('sPhone').value     = '';
   document.getElementById('sFee').value       = '';
@@ -1314,6 +1348,8 @@ window.openEditStudent = function(id){
   const s = students.find(x=>x.id===id);
   document.getElementById('studentModalTitle').textContent = 'Edit Student';
   document.getElementById('editStudentId').value = id;
+  document.getElementById('isRenewal').value = '0';
+  document.getElementById('renewedFromId').value = '';
   document.getElementById('sName').value      = s.name||'';
   document.getElementById('sPhone').value     = (s.phone||'').replace(/^\+91/,'').replace(/\D/g,'');
   document.getElementById('sFee').value       = s.fee||'';
@@ -1347,6 +1383,32 @@ window.openEditStudent = function(id){
         </div>`).join('');
     });
   }
+};
+
+/* ══ OPEN RENEW STUDENT ══ */
+window.openRenewStudent = function(id){
+  const s = students.find(x=>x.id===id);
+  if(!s){ showToast('Student not found','error'); return; }
+  document.getElementById('studentModalTitle').textContent = '↻ Renew Student';
+  document.getElementById('editStudentId').value = '';   // force new doc
+  document.getElementById('isRenewal').value     = '1';
+  document.getElementById('renewedFromId').value = id;
+  // Pre-fill locked info
+  document.getElementById('sName').value  = s.name||'';
+  document.getElementById('sPhone').value = (s.phone||'').replace(/^\+91/,'').replace(/\D/g,'');
+  document.getElementById('sNotes').value = s.notes||'';
+  document.getElementById('sDaysAttended').value = '';
+  // Fresh payment fields
+  document.getElementById('sFee').value       = '';
+  document.getElementById('sJoinDate').value  = new Date().toISOString().split('T')[0];
+  document.getElementById('sSubscription').value = s.subscription||'Monthly';
+  document.getElementById('sPayMode').value   = 'Cash';
+  document.getElementById('sStatus').value    = 'Active';
+  // Batch
+  const sel = document.getElementById('sBatch');
+  sel.innerHTML = currentArtist.batches.map(b=>`<option value="${b.id}" ${b.id===s.batchId?'selected':''}>${b.name} · ${b.time}</option>`).join('');
+  document.getElementById('studentSongHistory').innerHTML = '<p style="font-size:0.75rem;color:var(--muted)">No songs for this renewal yet.</p>';
+  openModal('studentModal');
 };
 
 window.artistAutoFillName = function(digits){
@@ -1412,9 +1474,23 @@ window.saveStudent = async function(){
   };
   const daysVal = document.getElementById('sDaysAttended').value;
   if(daysVal !== '') data.daysAttended = parseInt(daysVal)||0;
-  if(!editId) data.createdAt = Date.now();
-  const ref = editId ? fyDocRef('batchStudents',editId) : doc(fyCol('batchStudents'));
-  await setDoc(ref, data, {merge:true});
+
+  const isRenewing    = document.getElementById('isRenewal').value === '1';
+  const renewedFromId = document.getElementById('renewedFromId').value;
+  let ref;
+  if(isRenewing){
+    // Always create a brand-new document for a renewal
+    data.isRenewal    = true;
+    data.renewedFrom  = renewedFromId;
+    data.weeksAttended = 0;
+    data.createdAt    = Date.now();
+    ref = doc(fyCol('batchStudents'));
+    await setDoc(ref, data);
+  } else {
+    if(!editId) data.createdAt = Date.now();
+    ref = editId ? fyDocRef('batchStudents',editId) : doc(fyCol('batchStudents'));
+    await setDoc(ref, data, {merge:true});
+  }
 
   // If converting from a website enquiry, mark it as converted
   if(window._convertingEnquiryId){
@@ -1425,7 +1501,7 @@ window.saveStudent = async function(){
   }
 
   closeModal('studentModal');
-  showToast(editId ? 'Student updated ✓' : 'Student added ✓');
+  showToast(isRenewing ? `${data.name} renewed ✓` : editId ? 'Student updated ✓' : 'Student added ✓');
 };
 
 window.deleteStudent = async function(id, name){
@@ -1860,7 +1936,11 @@ window.loadWeekAttendance = async function(){
   const weekStart = weekDates[0];
   const weekEnd   = weekDates[6];
 
-  const batchStudents = students.filter(s=>s.batchId===currentAttBatch);
+  // Use latest record per phone (most recent renewal takes precedence in attendance)
+  const _allInBatch = students.filter(s=>s.batchId===currentAttBatch);
+  const _latestByPh = {};
+  for(const s of _allInBatch){ const ph=s.phone||s.id; if(!_latestByPh[ph]||(s.joinDate||'')>(_latestByPh[ph].joinDate||'')) _latestByPh[ph]=s; }
+  const batchStudents = Object.values(_latestByPh).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const batch = currentArtist.batches.find(b=>b.id===currentAttBatch);
   document.getElementById('attTableTitle').textContent = (batch?.name||'') + ' · ' + (batch?.time||'');
 
@@ -1917,7 +1997,7 @@ window.loadWeekAttendance = async function(){
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
           <span style="font-size:0.68rem;color:#e57373;font-family:'Syne',sans-serif;font-weight:600">EXPIRED</span>
-          <button onclick="extendStudent('${s.id}','${(s.name||'').replace(/'/g,"\\'")}','${s.subscription||'Monthly'}')" style="font-size:0.65rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.3rem 0.65rem;cursor:pointer;font-family:'Syne',sans-serif">Extend ↻</button>
+          <button onclick="openRenewStudent('${s.id}')" style="font-size:0.65rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.3rem 0.65rem;cursor:pointer;font-family:'Syne',sans-serif">Renew ↻</button>
           <button onclick="notifyExpiredStudent('${s.id}')" style="font-size:0.65rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#25d366;background:rgba(37,211,102,0.1);border:1px solid rgba(37,211,102,0.3);padding:0.3rem 0.65rem;cursor:pointer;font-family:'Syne',sans-serif">
             <svg viewBox="0 0 24 24" width="11" height="11" stroke="currentColor" fill="none" stroke-width="2" style="display:inline;vertical-align:middle;margin-right:2px"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Notify
           </button>
@@ -2053,7 +2133,11 @@ window.saveAttendance = async function(){
       .map(d=>d.data())
       .filter(d=>d.artistId===currentArtist.user && d.batchId===currentAttBatch);
 
-    const studentsInBatch = students.filter(s=>s.batchId===currentAttBatch);
+    // Use latest per phone so we only update the current active record
+    const _allInBatch2 = students.filter(s=>s.batchId===currentAttBatch);
+    const _latestByPh2 = {};
+    for(const s of _allInBatch2){ const ph=s.phone||s.id; if(!_latestByPh2[ph]||(s.joinDate||'')>(_latestByPh2[ph].joinDate||'')) _latestByPh2[ph]=s; }
+    const studentsInBatch = Object.values(_latestByPh2);
     for(const s of studentsInBatch){
       const weeksAttended = batchDocs.filter(d=>{
         const rec = d.records?.[s.id];
@@ -2125,14 +2209,11 @@ window.runStudentSearch = async function(query){
   const res = document.getElementById('studentSearchResults');
   if(!q){ res.innerHTML=''; return; }
 
-  // Search in batchStudents
-  const qDigits = q.replace(/\D/g,'');
+  const qDigits   = q.replace(/\D/g,'');
   const hasLetters = /[a-zA-Z\u0900-\u097F]/.test(q);
 
   const matched = students.filter(s=>{
-    // Name match — only when query has letters
     if(hasLetters && s.name?.toLowerCase().includes(q)) return true;
-    // Phone match — only when query has at least 3 digits
     if(qDigits.length >= 3 && s.phone?.replace(/\D/g,'').includes(qDigits)) return true;
     return false;
   });
@@ -2144,51 +2225,75 @@ window.runStudentSearch = async function(query){
 
   res.innerHTML = '<p style="color:var(--muted);font-size:0.72rem;margin-bottom:1rem">Loading profiles…</p>';
 
-  // Load attendance and songs for context
   const attSnap  = await getDocs(fyCol('attendance'));
   const songSnap = await getDocs(fyCol('weeklySongs'));
-
   const allAtt  = attSnap.docs.map(d=>({id:d.id,...d.data()}));
   const allSong = {};
   songSnap.docs.forEach(d=>{ allSong[d.id]=d.data(); });
 
+  function isPresentSS(rec){
+    if(typeof rec==='string') return rec==='present';
+    if(typeof rec==='object'&&rec!==null) return Object.values(rec).includes('present');
+    return false;
+  }
+
+  // Group all matched records by phone (full payment timeline per person)
+  const byPhone = {};
+  for(const s of matched){
+    const ph = s.phone||'_'+s.id;
+    if(!byPhone[ph]) byPhone[ph] = [];
+    byPhone[ph].push(s);
+  }
+
   let html = '';
 
-  for(const s of matched){
-    const batch = currentArtist.batches.find(b=>b.id===s.batchId);
-    const joined = s.joinDate ? new Date(s.joinDate+'T00:00') : null;
-    const baseDays = s.subscription==='Weekly' ? 7 : 28;
-    const totalDays = baseDays + parseInt(s.extendedDays||0)*7;
-    const expiry = joined ? new Date(joined.getTime()+totalDays*86400000) : null;
-    const expired = expiry ? expiry < new Date() : false;
+  for(const [ph, records] of Object.entries(byPhone)){
+    // Latest joinDate first
+    records.sort((a,b)=>(b.joinDate||'').localeCompare(a.joinDate||''));
+    const latest = records[0];
+    const batch  = currentArtist.batches.find(b=>b.id===latest.batchId);
 
-    // Attendance history for this student
-    // Only keep weeks where this student was marked present
-    function isPresent(rec){
-      if(typeof rec==='string') return rec==='present';
-      if(typeof rec==='object'&&rec!==null) return Object.values(rec).includes('present');
-      return false;
-    }
-
+    // Attendance for the latest (current) record
     const allBatchAtt = allAtt
-      .filter(d=>d.batchId===s.batchId)
+      .filter(d=>d.batchId===latest.batchId)
       .sort((a,b)=>b.weekKey?.localeCompare(a.weekKey||'')||0);
+    const presentDocs  = allBatchAtt.filter(d=>isPresentSS(d.records?.[latest.id]));
+    const weeksPresent = presentDocs.length;
 
-    const weeksPresent = allBatchAtt.filter(d=>isPresent(d.records?.[s.id])).length;
+    const joined   = latest.joinDate ? new Date(latest.joinDate+'T00:00') : null;
+    const baseDays = latest.subscription==='Weekly' ? 7 : 28;
+    const totalDays = baseDays + parseInt(latest.extendedDays||0)*7;
+    const expiry   = joined ? new Date(joined.getTime()+totalDays*86400000) : null;
+    const expired  = !isStudentActive(latest);
 
-    // Attendance history — only show weeks where student was present
-    const presentDocs = allBatchAtt.filter(d=>isPresent(d.records?.[s.id]));
-
+    // Attendance rows (current period only)
     const attRows = presentDocs.map(d=>{
       const wk = d.weekKey||'';
       const ws = wk ? new Date(`${wk.slice(0,4)}-${wk.slice(4,6)}-${wk.slice(6,8)}T00:00`) : null;
       const we = ws ? new Date(ws.getTime()+6*86400000) : null;
       const label = ws ? ws.toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' – '+we.toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : wk;
-      const songData = allSong[`${s.batchId}_${wk}`];
+      const songData = allSong[`${latest.batchId}_${wk}`];
       return `<div style="display:flex;align-items:center;justify-content:space-between;padding:0.45rem 0;border-bottom:1px solid rgba(255,255,255,0.04)">
         <span style="font-size:0.75rem;color:var(--text-mid)">${label}</span>
         ${songData?`<span style="font-size:0.68rem;color:var(--yellow)">♪ ${songData.song}</span>`:'<span></span>'}
         <span style="font-weight:700;color:var(--green)">✓</span>
+      </div>`;
+    }).join('');
+
+    // Payment history rows (oldest first)
+    const paySorted = [...records].sort((a,b)=>(a.joinDate||'').localeCompare(b.joinDate||''));
+    const payRows = paySorted.map((r,i)=>{
+      const badge = r.isRenewal
+        ? `<span style="font-size:0.58rem;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.1rem 0.4rem;font-family:'Syne',sans-serif;font-weight:700;margin-right:0.4rem">↻ Renewal</span>`
+        : (i===0 ? `<span style="font-size:0.58rem;color:var(--blue);background:rgba(106,176,245,0.1);border:1px solid rgba(106,176,245,0.3);padding:0.1rem 0.4rem;font-family:'Syne',sans-serif;font-weight:700;margin-right:0.4rem">First Join</span>` : '');
+      const rJoined  = r.joinDate ? new Date(r.joinDate+'T00:00') : null;
+      const rBase    = r.subscription==='Weekly'?7:28;
+      const rExpiry  = rJoined ? new Date(rJoined.getTime()+(rBase+parseInt(r.extendedDays||0)*7)*86400000) : null;
+      return `<div style="display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:0.5rem 1rem;padding:0.5rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.78rem">
+        <div>${badge}<span style="color:var(--text)">${r.joinDate||'—'}</span>${rExpiry?`<span style="color:var(--muted);font-size:0.68rem"> → ${rExpiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}</div>
+        <span class="pill ${r.subscription==='Monthly'?'pill-blue':'pill-yellow'}" style="font-size:0.58rem">${r.subscription||'—'}</span>
+        <span class="pill ${r.payMode==='Cash'?'pill-yellow':'pill-green'}" style="font-size:0.58rem">${r.payMode||'—'}</span>
+        <span style="color:var(--yellow);font-weight:600">₹${parseFloat(r.fee||0).toLocaleString('en-IN')}</span>
       </div>`;
     }).join('');
 
@@ -2197,27 +2302,114 @@ window.runStudentSearch = async function(query){
       <!-- Header -->
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem">
         <div>
-          <p style="font-size:1rem;font-weight:600;color:var(--text)">${s.name||'—'}</p>
-          <p style="font-size:0.75rem;color:var(--muted)">${s.phone||'—'}</p>
+          <p style="font-size:1rem;font-weight:600;color:var(--text)">${latest.name||'—'}${records.length>1?` <span style="font-size:0.65rem;color:var(--yellow);font-family:'Syne',sans-serif">↻ ${records.length-1} renewal${records.length>2?'s':''}</span>`:''}</p>
+          <p style="font-size:0.75rem;color:var(--muted)">${latest.phone||'—'}</p>
         </div>
-        <span class="pill ${expired?'pill-orange':'pill-green'}" style="font-size:0.62rem">${expired?'Expired':'Active'}</span>
+        <span class="pill ${expired?'pill-red':'pill-green'}" style="font-size:0.62rem">${expired?'Expired':'Active'}</span>
       </div>
-      <!-- Info grid -->
+      <!-- Current plan grid -->
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem 1rem;margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border)">
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Batch</p><p style="font-size:0.82rem;color:var(--text)">${batch?.name||s.batchId||'—'}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Subscription</p><p style="font-size:0.82rem;color:var(--text)">${s.subscription||'—'}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Fee Paid</p><p style="font-size:0.82rem;color:var(--yellow)">₹${parseFloat(s.fee||0).toLocaleString('en-IN')}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Joined</p><p style="font-size:0.82rem;color:var(--text)">${s.joinDate||'—'}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Batch</p><p style="font-size:0.82rem;color:var(--text)">${batch?.name||latest.batchId||'—'}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Plan</p><p style="font-size:0.82rem;color:var(--text)">${latest.subscription||'—'}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Last Fee</p><p style="font-size:0.82rem;color:var(--yellow)">₹${parseFloat(latest.fee||0).toLocaleString('en-IN')}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Current Period</p><p style="font-size:0.82rem;color:var(--text)">${latest.joinDate||'—'}</p></div>
         <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Valid Until</p><p style="font-size:0.82rem;color:${expired?'#e57373':'var(--text)'}">${expiry?expiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Weeks Attended</p><p style="font-size:0.82rem;color:var(--yellow)">${weeksPresent}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">This Period Attended</p><p style="font-size:0.82rem;color:var(--yellow)">${weeksPresent} week${weeksPresent!==1?'s':''}</p></div>
       </div>
+      ${records.length>1?`
+      <!-- Payment History -->
+      <p style="font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.5rem;font-family:'Syne',sans-serif">Payment History (${records.length} payments)</p>
+      <div style="margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border)">${payRows}</div>
+      `:''}
       <!-- Attendance history -->
-      <p style="font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.6rem;font-family:'Syne',sans-serif">Attendance History</p>
+      <p style="font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.6rem;font-family:'Syne',sans-serif">Attendance History (current period)</p>
       ${attRows || '<p style="font-size:0.75rem;color:var(--muted)">No attendance recorded yet.</p>'}
     </div>`;
   }
 
   res.innerHTML = html;
+}
+/* ══════════════════════════════════════
+   REVENUE VIEW
+══════════════════════════════════════ */
+let _revBatchFilter = 'all';
+
+window.loadRevenue = function(batchId){
+  if(batchId !== undefined) _revBatchFilter = batchId;
+
+  // Build batch filter tabs
+  const tabs = [
+    `<button class="filter-tab ${_revBatchFilter==='all'?'active':''}" onclick="loadRevenue('all')">All Batches</button>`,
+    ...currentArtist.batches.map(b=>`<button class="filter-tab ${_revBatchFilter===b.id?'active':''}" onclick="loadRevenue('${b.id}')">${b.name}</button>`)
+  ].join('');
+  document.getElementById('revBatchFilter').innerHTML = tabs;
+
+  let data = [...students];
+  if(_revBatchFilter !== 'all') data = data.filter(s=>s.batchId===_revBatchFilter);
+
+  // Stats
+  const totalRevenue  = data.reduce((sum,s)=>sum+(parseFloat(s.fee||0)),0);
+  const totalPayments = data.length;
+  const renewalCount  = data.filter(s=>s.isRenewal).length;
+  document.getElementById('revStats').innerHTML = `
+    <div class="stat-card"><p class="stat-label">Total Revenue</p><p class="stat-val yellow">&#8377;${totalRevenue.toLocaleString('en-IN')}</p></div>
+    <div class="stat-card"><p class="stat-label">Total Payments</p><p class="stat-val red">${totalPayments}</p></div>
+    <div class="stat-card"><p class="stat-label">Renewals</p><p class="stat-val green">${renewalCount}</p></div>`;
+
+  // Group by joinDate month (YYYY-MM)
+  const byMonth = {};
+  for(const s of data){
+    if(!s.joinDate) continue;
+    const month = s.joinDate.slice(0,7);
+    if(!byMonth[month]) byMonth[month] = [];
+    byMonth[month].push(s);
+  }
+
+  const months = Object.keys(byMonth).sort().reverse();
+  if(!months.length){
+    document.getElementById('revTable').innerHTML = '<p style="color:var(--muted);text-align:center;padding:3rem;font-size:0.85rem">No revenue data yet</p>';
+    return;
+  }
+
+  const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let html = '';
+  for(const month of months){
+    const records       = byMonth[month];
+    const monthRevenue  = records.reduce((sum,s)=>sum+(parseFloat(s.fee||0)),0);
+    const monthRenewals = records.filter(s=>s.isRenewal).length;
+    const [yr, mo]      = month.split('-');
+    const monthLabel    = `${MN[parseInt(mo)-1]} ${yr}`;
+
+    html += `
+    <div style="border:1px solid var(--border);margin-bottom:1rem">
+      <div style="padding:0.85rem 1rem;background:rgba(255,255,255,0.03);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem">
+        <div style="display:flex;align-items:center;gap:1rem">
+          <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;color:var(--text)">${monthLabel}</span>
+          ${monthRenewals?`<span style="font-size:0.65rem;color:var(--yellow);font-family:'Syne',sans-serif">&#8635; ${monthRenewals} renewal${monthRenewals>1?'s':''}</span>`:''}
+        </div>
+        <div style="text-align:right">
+          <span style="color:var(--yellow);font-weight:700;font-family:'Syne',sans-serif;font-size:0.95rem">&#8377;${monthRevenue.toLocaleString('en-IN')}</span>
+          <span style="font-size:0.72rem;color:var(--muted);margin-left:0.6rem">${records.length} payment${records.length>1?'s':''}</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <table style="width:100%;border-collapse:collapse;min-width:500px">
+        <thead><tr><th>Student</th><th>Phone</th><th>Batch</th><th>Plan</th><th>Mode</th><th style="text-align:right">Fee</th></tr></thead>
+        <tbody>${records.sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(s=>`
+        <tr>
+          <td style="color:var(--text)">${s.name||'&#8212;'}${s.isRenewal?` <span style="font-size:0.6rem;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.1rem 0.35rem;font-family:'Syne',sans-serif">&#8635;</span>`:''}</td>
+          <td style="font-size:0.78rem">${s.phone||'&#8212;'}</td>
+          <td style="font-size:0.75rem">${getBatchName(s.batchId)}</td>
+          <td><span class="pill ${s.subscription==='Monthly'?'pill-blue':'pill-yellow'}">${s.subscription||'&#8212;'}</span></td>
+          <td><span class="pill ${s.payMode==='Cash'?'pill-yellow':'pill-green'}">${s.payMode||'&#8212;'}</span></td>
+          <td style="text-align:right;color:var(--yellow);font-weight:600">&#8377;${parseFloat(s.fee||0).toLocaleString('en-IN')}</td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+    </div>`;
+  }
+  document.getElementById('revTable').innerHTML = html;
 };
 
 window.showView = function(id){
