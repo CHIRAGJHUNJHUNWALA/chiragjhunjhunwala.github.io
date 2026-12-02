@@ -2839,7 +2839,9 @@ function renderAdminEnquiries(){
     `<button class="filter-tab ${_aeqStatus===v?'active':''}" onclick="_aeqStatus='${v}';renderAdminEnquiries()">${l}</button>`).join('');
 
   document.getElementById('adminEnqBatchFilter').innerHTML = [
-    `<button class="filter-tab ${_aeqBatch==='all'?'active':''}" onclick="_aeqBatch='all';renderAdminEnquiries()">All Batches</button>`,
+    `<button class="filter-tab ${_aeqBatch==='all'?'active':''}" onclick="_aeqBatch='all';renderAdminEnquiries()">All</button>`,
+    `<button class="filter-tab ${_aeqBatch==='__general__'?'active':''}" onclick="_aeqBatch='__general__';renderAdminEnquiries()">General</button>`,
+    `<button class="filter-tab ${_aeqBatch==='__private__'?'active':''}" onclick="_aeqBatch='__private__';renderAdminEnquiries()">Private</button>`,
     ...batchDefs.map(b=>`<button class="filter-tab ${_aeqBatch===b.id?'active':''}" onclick="_aeqBatch='${b.id}';renderAdminEnquiries()">${b.name}</button>`)
   ].join('');
 
@@ -2859,7 +2861,9 @@ function renderAdminEnquiries(){
   for(const e of data){
     const days=Math.floor((now-(e.createdAt||now))/86400000);
     const needsFollowup=e.status==='info_sent'&&days>=2;
-    const bn=(batchDefs.find(b=>b.id===e.batchId)?.name)||'—';
+    const bn = e.batchId==='__general__' ? 'General / Any Batch'
+             : e.batchId==='__private__' ? 'Private Batch'
+             : (batchDefs.find(b=>b.id===e.batchId)?.name)||'—';
     let actions='';
     if(e.status==='new'){
       actions+=`<button onclick="quickAdminEnqStatus('${e.id}','info_sent')" style="background:rgba(106,176,245,0.12);border:1px solid rgba(106,176,245,0.3);color:var(--blue);padding:0.3rem 0.6rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-transform:uppercase;white-space:nowrap;margin-right:0.3rem">Info Sent</button>`;
@@ -2894,7 +2898,19 @@ window.loadAdminEnquiries = function(){
   else renderAdminEnquiries();
 };
 
-window.openAddAdminEnquiry = function(){
+function _aeqBatchOptions(selectedId){
+  const STATIC = [
+    `<option value="__general__" ${selectedId==='__general__'?'selected':''}>General / Any Batch</option>`,
+    `<option value="__private__" ${selectedId==='__private__'?'selected':''}>Private Batch</option>`,
+  ];
+  const defs = batchDefs.length
+    ? batchDefs.map(b=>`<option value="${b.id}" ${b.id===selectedId?'selected':''}>${b.name}${b.time?' \xb7 '+b.time:''}</option>`)
+    : [];
+  return [...STATIC, ...(defs.length ? ['<option disabled>── Regular Batches ──</option>', ...defs] : [])].join('');
+}
+
+window.openAddAdminEnquiry = async function(){
+  if(!batchDefs.length) await loadBatchDefs();
   document.getElementById('adminEnquiryModalTitle').textContent='Add Enquiry';
   document.getElementById('editAdminEnquiryId').value='';
   document.getElementById('aeqName').value='';
@@ -2903,13 +2919,14 @@ window.openAddAdminEnquiry = function(){
   document.getElementById('aeqStatus').value='new';
   document.getElementById('aeqSource').value='Call';
   document.getElementById('aeqDate').value=new Date().toISOString().split('T')[0];
-  document.getElementById('aeqBatch').innerHTML=batchDefs.map(b=>`<option value="${b.id}">${b.name}${b.time?' \xb7 '+b.time:''}</option>`).join('');
+  document.getElementById('aeqBatch').innerHTML=_aeqBatchOptions('__general__');
   openModal('adminEnquiryModal');
 };
 
-window.openEditAdminEnquiry = function(id){
+window.openEditAdminEnquiry = async function(id){
   const e=adminEnquiries.find(x=>x.id===id);
   if(!e){ showToast('Not found','error'); return; }
+  if(!batchDefs.length) await loadBatchDefs();
   document.getElementById('adminEnquiryModalTitle').textContent='Edit Enquiry';
   document.getElementById('editAdminEnquiryId').value=id;
   document.getElementById('aeqName').value=e.name||'';
@@ -2918,7 +2935,7 @@ window.openEditAdminEnquiry = function(id){
   document.getElementById('aeqStatus').value=e.status||'new';
   document.getElementById('aeqSource').value=e.source||'Call';
   document.getElementById('aeqDate').value=e.date||new Date().toISOString().split('T')[0];
-  document.getElementById('aeqBatch').innerHTML=batchDefs.map(b=>`<option value="${b.id}" ${b.id===e.batchId?'selected':''}>${b.name}${b.time?' \xb7 '+b.time:''}</option>`).join('');
+  document.getElementById('aeqBatch').innerHTML=_aeqBatchOptions(e.batchId||'__general__');
   openModal('adminEnquiryModal');
 };
 
