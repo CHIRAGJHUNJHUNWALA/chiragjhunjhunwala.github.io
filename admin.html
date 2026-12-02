@@ -324,6 +324,9 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       <div class="nav-item" onclick="showView('editbatches')">
         <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit Batches
       </div>
+      <div class="nav-item" onclick="showView('batchEnquiries');loadAdminEnquiries()">
+        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 15 19.79 19.79 0 0 1 1.63 6.37a2 2 0 0 1 2-2.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 10a16 16 0 0 0 6 6l.86-.86a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Batch Enquiries
+      </div>
       <div class="nav-section-title">Studio</div>
       <div class="nav-item" onclick="showView('studioEnquiries')" id="nav-studioEnquiries">
         <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -551,6 +554,10 @@ tr:hover td{background:rgba(255,255,255,0.02)}
           <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Save Changes
         </button>
       </div>
+      <div id="storageRulesBanner" style="background:#1a0a0a;border:1px solid #7f1d1d;border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;font-size:0.78rem;color:#fca5a5;display:flex;align-items:center;gap:0.6rem">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span><strong>Photo uploads require Firebase Storage rules to be deployed.</strong> If uploads fail: open Firebase Console → Storage → Rules → paste the contents of <code style="background:rgba(255,255,255,0.1);padding:0.1rem 0.3rem">storage.rules</code> → click Publish. <a href="#" onclick="document.getElementById('storageRulesBanner').style.display='none';return false" style="color:#f87171;margin-left:0.5rem">Dismiss</a></span>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem">
         <div class="table-wrap" style="padding:1.5rem">
           <p class="section-bar-title" style="margin-bottom:1.25rem">Studio Info</p>
@@ -571,7 +578,7 @@ tr:hover td{background:rgba(255,255,255,0.02)}
               <div class="form-group">
                 <label>Founder 1 — Photo</label>
                 <div id="ab-f1image-preview" style="display:none;margin-bottom:0.5rem;position:relative;width:72px">
-                  <img id="ab-f1image-img" style="width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid var(--border);display:block">
+                  <img id="ab-f1image-img" style="width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid var(--border);display:block" onerror="this.closest('[id$=image-preview]').style.display='none'">
                   <button type="button" onclick="clearFounderPhoto(1)" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);color:var(--muted);cursor:pointer;font-size:0.65rem;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
                 </div>
                 <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;background:var(--bg3);border:1px solid var(--border2);padding:0.4rem 0.75rem;font-size:0.78rem;color:var(--text)">
@@ -590,7 +597,7 @@ tr:hover td{background:rgba(255,255,255,0.02)}
               <div class="form-group">
                 <label>Founder 2 — Photo</label>
                 <div id="ab-f2image-preview" style="display:none;margin-bottom:0.5rem;position:relative;width:72px">
-                  <img id="ab-f2image-img" style="width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid var(--border);display:block">
+                  <img id="ab-f2image-img" style="width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid var(--border);display:block" onerror="this.closest('[id$=image-preview]').style.display='none'">
                   <button type="button" onclick="clearFounderPhoto(2)" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);color:var(--muted);cursor:pointer;font-size:0.65rem;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
                 </div>
                 <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;background:var(--bg3);border:1px solid var(--border2);padding:0.4rem 0.75rem;font-size:0.78rem;color:var(--text)">
@@ -1024,6 +1031,20 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       </div>
     </div>
 
+
+    <!-- BATCH ENQUIRIES VIEW -->
+    <div class="view" id="view-batchEnquiries">
+      <div class="page-header">
+        <div><h1 class="page-title">Batch Enquiries</h1><p class="page-sub">Track call and social media leads for regular batches</p></div>
+        <button class="btn btn-red" onclick="openAddAdminEnquiry()">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add Enquiry
+        </button>
+      </div>
+      <div class="stats-grid" id="adminEnqStats" style="margin-bottom:1.5rem"></div>
+      <div class="filter-tabs" id="adminEnqStatusFilter" style="margin-bottom:0.5rem"></div>
+      <div class="filter-tabs" id="adminEnqBatchFilter"></div>
+      <div id="adminEnqTable"></div>
+    </div>
 
     <!-- REGISTRATIONS -->
     <div class="view" id="view-registrations">
@@ -2333,6 +2354,59 @@ tr:hover td{background:rgba(255,255,255,0.02)}
   </div>
 </div>
 
+<!-- ADMIN ENQUIRY MODAL -->
+<div class="modal-backdrop" id="adminEnquiryModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 class="modal-title" id="adminEnquiryModalTitle">Add Enquiry</h2>
+      <button class="modal-close" onclick="closeModal('adminEnquiryModal')">&#x2715;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editAdminEnquiryId" value="">
+      <div class="form-row">
+        <div class="form-group"><label>Name</label><input type="text" id="aeqName" placeholder="Enquiry name"></div>
+        <div class="form-group"><label>Phone</label>
+          <div style="display:flex;align-items:center;gap:0.5rem">
+            <span style="background:var(--bg3);border:1px solid var(--border2);padding:0.5rem 0.75rem;color:var(--muted);font-size:0.85rem;white-space:nowrap">+91</span>
+            <input type="tel" id="aeqPhone" placeholder="10-digit number" maxlength="10" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)">
+          </div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Batch Interested In</label><select id="aeqBatch"></select></div>
+        <div class="form-group"><label>Source</label>
+          <select id="aeqSource">
+            <option value="Call">Call</option>
+            <option value="Instagram">Instagram</option>
+            <option value="Walk-in">Walk-in</option>
+            <option value="Referral">Referral</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Status</label>
+          <select id="aeqStatus">
+            <option value="new">New</option>
+            <option value="info_sent">Info Sent</option>
+            <option value="followup">Follow-Up Needed</option>
+            <option value="converted">Converted</option>
+            <option value="lost">Lost</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Date</label><input type="date" id="aeqDate"></div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group"><label>Notes</label><textarea id="aeqNotes" placeholder="Anything about this enquiry&#x2026;"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('adminEnquiryModal')">Cancel</button>
+      <button class="btn btn-red" onclick="saveAdminEnquiry()">Save Enquiry</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST -->
 <div class="toast" id="toast">
   <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
@@ -2728,6 +2802,167 @@ function listenRegistrations(){
     });
   });
 }
+
+/* ══════════════════════════════════════
+   BATCH ENQUIRIES — ADMIN CRM
+══════════════════════════════════════ */
+let adminEnquiries = [];
+let _aeqStatus = 'all';
+let _aeqBatch  = 'all';
+let _aeqUnsub  = null;
+
+function listenAdminEnquiries(){
+  if(_aeqUnsub){ _aeqUnsub(); _aeqUnsub=null; }
+  _aeqUnsub = onSnapshot(fyCol('enquiries'), snap=>{
+    adminEnquiries = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    if(document.getElementById('view-batchEnquiries')?.classList.contains('active')) renderAdminEnquiries();
+  });
+}
+
+function renderAdminEnquiries(){
+  let data = [...adminEnquiries];
+  const total     = data.length;
+  const converted = data.filter(e=>e.status==='converted').length;
+  const lost      = data.filter(e=>e.status==='lost').length;
+  const pending   = data.filter(e=>['new','info_sent','followup'].includes(e.status)).length;
+  const convPct   = total ? Math.round(converted/total*100) : 0;
+
+  document.getElementById('adminEnqStats').innerHTML = `
+    <div class="stat-card"><p class="stat-label">Total</p><p class="stat-val red">${total}</p></div>
+    <div class="stat-card"><p class="stat-label">Pending</p><p class="stat-val yellow">${pending}</p></div>
+    <div class="stat-card"><p class="stat-label">Converted</p><p class="stat-val green">${converted}</p></div>
+    <div class="stat-card"><p class="stat-label">Lost</p><p class="stat-val" style="color:#e57373">${lost}</p></div>
+    <div class="stat-card"><p class="stat-label">Conversion %</p><p class="stat-val ${convPct>=50?'green':'yellow'}">${convPct}%</p></div>`;
+
+  const statusOpts=[['all','All'],['new','New'],['info_sent','Info Sent'],['followup','Follow-Up'],['converted','Converted'],['lost','Lost']];
+  document.getElementById('adminEnqStatusFilter').innerHTML = statusOpts.map(([v,l])=>
+    `<button class="filter-tab ${_aeqStatus===v?'active':''}" onclick="_aeqStatus='${v}';renderAdminEnquiries()">${l}</button>`).join('');
+
+  document.getElementById('adminEnqBatchFilter').innerHTML = [
+    `<button class="filter-tab ${_aeqBatch==='all'?'active':''}" onclick="_aeqBatch='all';renderAdminEnquiries()">All Batches</button>`,
+    ...batchDefs.map(b=>`<button class="filter-tab ${_aeqBatch===b.id?'active':''}" onclick="_aeqBatch='${b.id}';renderAdminEnquiries()">${b.name}</button>`)
+  ].join('');
+
+  if(_aeqStatus!=='all') data=data.filter(e=>e.status===_aeqStatus);
+  if(_aeqBatch!=='all')  data=data.filter(e=>e.batchId===_aeqBatch);
+
+  if(!data.length){
+    document.getElementById('adminEnqTable').innerHTML='<p style="color:var(--muted);text-align:center;padding:3rem;font-size:0.85rem">No enquiries found</p>';
+    return;
+  }
+
+  const now=Date.now();
+  const SL={new:'New',info_sent:'Info Sent',followup:'Follow-Up',converted:'Converted',lost:'Lost'};
+  const SP={new:'pill-grey',info_sent:'pill-blue',followup:'pill-yellow',converted:'pill-green',lost:'pill-red'};
+
+  let rows='';
+  for(const e of data){
+    const days=Math.floor((now-(e.createdAt||now))/86400000);
+    const needsFollowup=e.status==='info_sent'&&days>=2;
+    const bn=(batchDefs.find(b=>b.id===e.batchId)?.name)||'—';
+    let actions='';
+    if(e.status==='new'){
+      actions+=`<button onclick="quickAdminEnqStatus('${e.id}','info_sent')" style="background:rgba(106,176,245,0.12);border:1px solid rgba(106,176,245,0.3);color:var(--blue);padding:0.3rem 0.6rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-transform:uppercase;white-space:nowrap;margin-right:0.3rem">Info Sent</button>`;
+    } else if(e.status==='info_sent'){
+      actions+=`<button onclick="quickAdminEnqStatus('${e.id}','followup')" style="background:rgba(232,134,58,0.12);border:1px solid rgba(232,134,58,0.3);color:var(--orange);padding:0.3rem 0.6rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-transform:uppercase;white-space:nowrap;margin-right:0.3rem">Follow Up</button>`;
+    } else if(e.status==='followup'){
+      actions+=`<button onclick="quickAdminEnqStatus('${e.id}','converted')" style="background:rgba(92,184,122,0.12);border:1px solid rgba(92,184,122,0.3);color:var(--green);padding:0.3rem 0.6rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-transform:uppercase;white-space:nowrap;margin-right:0.3rem">Converted</button>`;
+      actions+=`<button onclick="quickAdminEnqStatus('${e.id}','lost')" style="background:rgba(229,115,115,0.08);border:1px solid rgba(229,115,115,0.25);color:#e57373;padding:0.3rem 0.6rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-transform:uppercase;white-space:nowrap;margin-right:0.3rem">Lost</button>`;
+    }
+    actions+=`<button onclick="openEditAdminEnquiry('${e.id}')" style="background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--muted);padding:0.3rem 0.6rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer;text-transform:uppercase;margin-right:0.3rem">Edit</button>`;
+    actions+=`<button onclick="deleteAdminEnquiry('${e.id}')" style="background:rgba(229,115,115,0.06);border:1px solid rgba(229,115,115,0.2);color:#e57373;padding:0.3rem 0.5rem;font-size:0.6rem;font-family:'Syne',sans-serif;font-weight:700;cursor:pointer">&#x2715;</button>`;
+
+    rows+=`<tr>
+      <td style="color:var(--text);font-weight:500">${e.name||'&#8212;'}${needsFollowup?' <span style="font-size:0.58rem;color:var(--orange);font-family:\'Syne\',sans-serif;vertical-align:middle">&#9888;</span>':''}${e.notes?`<div style="font-size:0.68rem;color:var(--muted);margin-top:0.15rem;font-weight:400">${e.notes}</div>`:''}</td>
+      <td style="font-size:0.8rem">${e.phone||'&#8212;'}</td>
+      <td style="font-size:0.75rem">${bn}</td>
+      <td><span class="pill pill-grey" style="font-size:0.58rem">${e.source||'&#8212;'}</span></td>
+      <td><span class="pill ${SP[e.status]||'pill-grey'}">${SL[e.status]||e.status}</span></td>
+      <td style="font-size:0.72rem;color:var(--muted)">${e.date||'&#8212;'}</td>
+      <td style="font-size:0.72rem;color:${days>5?'#e57373':days>2?'var(--orange)':'var(--muted)'}">${days}d</td>
+      <td style="white-space:nowrap">${actions}</td>
+    </tr>`;
+  }
+
+  document.getElementById('adminEnqTable').innerHTML=`<div class="table-wrap"><div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+  <table style="min-width:720px"><thead><tr><th>Name</th><th>Phone</th><th>Batch</th><th>Source</th><th>Status</th><th>Date</th><th>Age</th><th></th></tr></thead>
+  <tbody>${rows}</tbody></table></div></div>`;
+}
+
+window.loadAdminEnquiries = function(){
+  if(!_aeqUnsub) listenAdminEnquiries();
+  else renderAdminEnquiries();
+};
+
+window.openAddAdminEnquiry = function(){
+  document.getElementById('adminEnquiryModalTitle').textContent='Add Enquiry';
+  document.getElementById('editAdminEnquiryId').value='';
+  document.getElementById('aeqName').value='';
+  document.getElementById('aeqPhone').value='';
+  document.getElementById('aeqNotes').value='';
+  document.getElementById('aeqStatus').value='new';
+  document.getElementById('aeqSource').value='Call';
+  document.getElementById('aeqDate').value=new Date().toISOString().split('T')[0];
+  document.getElementById('aeqBatch').innerHTML=batchDefs.map(b=>`<option value="${b.id}">${b.name}${b.time?' \xb7 '+b.time:''}</option>`).join('');
+  openModal('adminEnquiryModal');
+};
+
+window.openEditAdminEnquiry = function(id){
+  const e=adminEnquiries.find(x=>x.id===id);
+  if(!e){ showToast('Not found','error'); return; }
+  document.getElementById('adminEnquiryModalTitle').textContent='Edit Enquiry';
+  document.getElementById('editAdminEnquiryId').value=id;
+  document.getElementById('aeqName').value=e.name||'';
+  document.getElementById('aeqPhone').value=(e.phone||'').replace(/^\+91/,'').replace(/\D/g,'');
+  document.getElementById('aeqNotes').value=e.notes||'';
+  document.getElementById('aeqStatus').value=e.status||'new';
+  document.getElementById('aeqSource').value=e.source||'Call';
+  document.getElementById('aeqDate').value=e.date||new Date().toISOString().split('T')[0];
+  document.getElementById('aeqBatch').innerHTML=batchDefs.map(b=>`<option value="${b.id}" ${b.id===e.batchId?'selected':''}>${b.name}${b.time?' \xb7 '+b.time:''}</option>`).join('');
+  openModal('adminEnquiryModal');
+};
+
+window.saveAdminEnquiry = async function(){
+  const editId=document.getElementById('editAdminEnquiryId').value;
+  const phone=document.getElementById('aeqPhone').value.replace(/\D/g,'');
+  const data={
+    name:   document.getElementById('aeqName').value.trim(),
+    phone:  phone?'+91'+phone:'',
+    batchId:document.getElementById('aeqBatch').value,
+    source: document.getElementById('aeqSource').value,
+    status: document.getElementById('aeqStatus').value,
+    date:   document.getElementById('aeqDate').value,
+    notes:  document.getElementById('aeqNotes').value.trim(),
+  };
+  if(!data.name){ showToast('Name is required','error'); return; }
+  try{
+    if(editId){
+      await setDoc(fyDocRef('enquiries',editId),data,{merge:true});
+      showToast('Enquiry updated ✓');
+    } else {
+      data.createdAt=Date.now();
+      await setDoc(doc(fyCol('enquiries')),data);
+      showToast('Enquiry added ✓');
+    }
+    closeModal('adminEnquiryModal');
+  } catch(err){ showToast('Error: '+err.message,'error'); }
+};
+
+window.quickAdminEnqStatus = async function(id,newStatus){
+  const labels={new:'New',info_sent:'Info Sent',followup:'Follow-Up Needed',converted:'Converted',lost:'Lost'};
+  try{
+    await setDoc(fyDocRef('enquiries',id),{status:newStatus},{merge:true});
+    showToast(`Marked as ${labels[newStatus]||newStatus} ✓`);
+  } catch(err){ showToast('Error','error'); }
+};
+
+window.deleteAdminEnquiry = async function(id){
+  if(!confirm('Delete this enquiry?')) return;
+  try{
+    await deleteDoc(fyDocRef('enquiries',id));
+    showToast('Deleted');
+  } catch(err){ showToast('Error','error'); }
+};
 
 /* ══════════════════════════════════════
    NAVIGATION
@@ -9431,15 +9666,21 @@ window.saveAboutContent = async function(){
     // Upload any new founder photos
     for(const n of [1,2]){
       const file = document.getElementById('ab-f'+n+'image-file').files[0];
+      const statusEl = document.getElementById('ab-f'+n+'image-status');
       if(file){
-        document.getElementById('ab-f'+n+'image-status').textContent = 'Uploading…';
+        statusEl.textContent = 'Uploading…';
+        statusEl.style.color = 'var(--muted)';
         try {
           const safeName = file.name.replace(/[^a-z0-9.]/gi,'_');
           const url = await uploadToStorage(file, `founderPhotos/f${n}_${Date.now()}_${safeName}`);
           data['f'+n+'image'] = url;
           document.getElementById('ab-f'+n+'image').value = url;
-          document.getElementById('ab-f'+n+'image-status').textContent = 'Uploaded ✓';
+          statusEl.textContent = 'Uploaded ✓';
+          statusEl.style.color = '#22c55e';
+          console.log('Founder '+n+' photo URL saved:', url);
         } catch(e){
+          statusEl.textContent = '⚠ Upload failed — Firebase Storage rules may not be deployed';
+          statusEl.style.color = '#ef4444';
           showToast('Photo upload failed: '+e.message,'error');
           return;
         }
