@@ -301,7 +301,7 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       <div class="section-bar"><span class="section-bar-title">Recent Students Added</span></div>
       <div class="table-wrap">
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
-        <table style="min-width:580px"><thead><tr><th>Name</th><th>Phone</th><th>Batch</th><th>Subscription</th><th>Fee</th><th>Payment</th><th>Expiry</th><th></th></tr></thead>
+        <table style="min-width:580px"><thead><tr><th>Name</th><th>Phone</th><th>Batch</th><th>Subscription</th><th>Fee</th><th>Payment</th><th>Progress</th><th></th></tr></thead>
         <tbody id="dashRecentStudents"></tbody></table>
         </div>
       </div>
@@ -1189,8 +1189,8 @@ function renderDashboard(){
           <td><span class="pill ${s.subscription==='Monthly'?'pill-blue':'pill-yellow'}">${s.subscription||'—'}</span></td>
           <td style="color:var(--yellow)">₹${parseFloat(s.fee||0).toLocaleString('en-IN')}</td>
           <td><span class="pill ${s.payMode==='Cash'?'pill-yellow':'pill-green'}">${s.payMode||'—'}</span></td>
-          <td style="font-size:0.75rem;color:${left<=3&&left>0?'var(--orange)':left<=0?'#e57373':'var(--muted)'}">
-            ${active ? (left<=3?`⚡ ${left}d left`:getExpiryDate(s)) : 'Expired '+getExpiryDate(s)}
+          <td style="font-size:0.75rem;color:${!active?'#e57373':left===1?'var(--orange)':'var(--muted)'}">
+            ${active ? getExpiryDate(s) : '<span style="color:#e57373">Complete ✓</span>'}
           </td>
           <td>
             ${!active ? `<div style="display:flex;gap:0.35rem;flex-wrap:nowrap">
