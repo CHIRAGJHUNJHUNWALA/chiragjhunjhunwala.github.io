@@ -1966,9 +1966,13 @@ window.loadWeekAttendance = async function(){
     if(!s.joinDate){ expiredInWeek.push(s); return; }
     const joined = parseLocalDate(s.joinDate);
     // Both Weekly and Monthly: attendance-based, no calendar expiry
-    if(joined > weekEnd)                                  notStartedYet.push({...s, joined});
-    else if((s.weeksAttended||0) >= getEffectiveWeeks(s)) expiredInWeek.push({...s, joined});
-    else                                                  activeInWeek.push({...s, joined});
+    // If student completed their plan BUT has attendance THIS week → keep them in Active for this week
+    // (they move to Expired starting next week)
+    const completedPlan  = (s.weeksAttended||0) >= getEffectiveWeeks(s);
+    const attendedThisWeek = !!attendance[s.id];  // 'present' or 'absent' set for this week
+    if(joined > weekEnd)                       notStartedYet.push({...s, joined});
+    else if(completedPlan && !attendedThisWeek) expiredInWeek.push({...s, joined});
+    else                                        activeInWeek.push({...s, joined});
   });
 
   let html = '';
@@ -1985,7 +1989,7 @@ window.loadWeekAttendance = async function(){
       return `<div class="att-row" onclick="toggleDailyCheck('${s.id}',this)" style="cursor:pointer" title="Tap to check in daily (not saved)">
         <div style="min-width:0;flex:1">
           <p class="att-name">${s.name}</p>
-          <p class="att-phone">${s.phone} · <span style="color:${weeksLeft>0?'var(--green)':'#e57373'};font-size:0.65rem">${weeksLeft>0?weeksLeft+' week'+(weeksLeft!==1?'s':'')+' left':'Membership Expired'}</span></p>
+          <p class="att-phone">${s.phone} · <span style="color:${weeksLeft>0?'var(--green)':'#e57373'};font-size:0.65rem">${weeksLeft>0?weeksLeft+' week'+(weeksLeft!==1?'s':'')+' left':'Complete ✓'}</span></p>
         </div>
         <button class="att-week-btn ${status}" onclick="event.stopPropagation();toggleWeekAtt('${s.id}',this)">
           ${status==='present'?'✓ Present':status==='absent'?'✗ Absent':'Mark Attendance'}
