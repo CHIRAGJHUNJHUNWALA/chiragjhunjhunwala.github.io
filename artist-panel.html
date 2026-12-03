@@ -1112,49 +1112,29 @@ function parseLocalDate(dateStr){
   return new Date(y, m-1, d);
 }
 
-function getEffectiveDays(s){
-  // Used for Weekly calendar window only
-  return 7 + (parseInt(s.extendedDays||0) * 7);
-}
-
 function getEffectiveWeeks(s){
-  return s.subscription==='Weekly' ? 1 : 4;
+  // Total weeks needed: Weekly = 1, Monthly = 4; each extendedDays unit adds 1 more week
+  return (s.subscription==='Weekly' ? 1 : 4) + parseInt(s.extendedDays||0);
 }
 
 function isStudentActive(s){
   if(!s.joinDate) return false;
-  if(s.subscription === 'Monthly'){
-    return (s.weeksAttended || 0) < 4;
-  }
-  // Weekly: calendar window
-  const joined = parseLocalDate(s.joinDate);
-  const expiry = new Date(joined);
-  expiry.setDate(joined.getDate() + getEffectiveDays(s));
-  return new Date() <= expiry;
+  // Both Weekly and Monthly: attendance-based
+  return (s.weeksAttended || 0) < getEffectiveWeeks(s);
 }
 
-// Monthly: weeks remaining (0–4). Weekly: days remaining.
+// Weeks remaining for both subscription types
 function getDaysLeft(s){
   if(!s.joinDate) return -999;
-  if(s.subscription === 'Monthly'){
-    return 4 - (s.weeksAttended || 0);
-  }
-  const joined = parseLocalDate(s.joinDate);
-  const expiry = new Date(joined);
-  expiry.setDate(joined.getDate() + getEffectiveDays(s));
-  return Math.ceil((expiry - new Date()) / (1000*60*60*24));
+  return getEffectiveWeeks(s) - (s.weeksAttended || 0);
 }
 
-// Monthly: "X / 4 wks". Weekly: formatted expiry date.
+// "X / Y wk(s)" progress label for both types
 function getExpiryDate(s){
   if(!s.joinDate) return '—';
-  if(s.subscription === 'Monthly'){
-    return `${s.weeksAttended || 0} / 4 wks`;
-  }
-  const joined = parseLocalDate(s.joinDate);
-  const expiry = new Date(joined);
-  expiry.setDate(joined.getDate() + getEffectiveDays(s));
-  return expiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  const total = getEffectiveWeeks(s);
+  const done  = s.weeksAttended || 0;
+  return `${done} / ${total} wk${total>1?'s':''}`;
 }
 
 // Monthly category based on calendar days since joining (for active students)
@@ -1279,14 +1259,9 @@ function renderStudentsTable(){
     const act       = isStudentActive(s);
     const isMonthly = s.subscription === 'Monthly';
     const left      = getDaysLeft(s);
-    let expiryColor, expiryText;
-    if(isMonthly){
-      expiryColor = left<=0 ? '#e57373' : 'var(--muted)';
-      expiryText  = left<=0 ? 'Complete ✓' : getExpiryDate(s);
-    } else {
-      expiryColor = left<=0?'#e57373':left<=3?'var(--orange)':'var(--muted)';
-      expiryText  = left<=0?'Expired':left<=3?`⚡ ${left}d left`:getExpiryDate(s);
-    }
+    // Both types now attendance-based: show progress or "Complete ✓"
+    const expiryColor = left<=0 ? '#e57373' : 'var(--muted)';
+    const expiryText  = left<=0 ? 'Complete ✓' : getExpiryDate(s);
     const ph = s.phone||'_'+s.id;
     const rCount = renewalCount[ph]||0;
     const renewBadge = rCount ? ` <span style="font-size:0.58rem;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.1rem 0.4rem;vertical-align:middle;font-family:'Syne',sans-serif">↻${rCount}</span>` : '';
@@ -1990,18 +1965,10 @@ window.loadWeekAttendance = async function(){
   batchStudents.forEach(s=>{
     if(!s.joinDate){ expiredInWeek.push(s); return; }
     const joined = parseLocalDate(s.joinDate);
-    if(s.subscription === 'Monthly'){
-      // Monthly: active until 4 weeks attended; not calendar-based
-      if(joined > weekEnd)                    notStartedYet.push({...s, joined});
-      else if((s.weeksAttended||0) >= 4)      expiredInWeek.push({...s, joined});
-      else                                    activeInWeek.push({...s, joined});
-    } else {
-      const expiry = new Date(joined);
-      expiry.setDate(joined.getDate() + getEffectiveDays(s));
-      if(joined > weekEnd)        notStartedYet.push({...s, joined, expiry});
-      else if(expiry < weekStart) expiredInWeek.push({...s, joined, expiry});
-      else                        activeInWeek.push({...s, joined, expiry});
-    }
+    // Both Weekly and Monthly: attendance-based, no calendar expiry
+    if(joined > weekEnd)                                  notStartedYet.push({...s, joined});
+    else if((s.weeksAttended||0) >= getEffectiveWeeks(s)) expiredInWeek.push({...s, joined});
+    else                                                  activeInWeek.push({...s, joined});
   });
 
   let html = '';
@@ -2105,27 +2072,20 @@ window.extendStudent = async function(id, name, subscription){
     showToast('Incorrect password','error');
     return;
   }
-  const defaultDays = subscription==='Weekly' ? 7 : 28;
-  const extra = prompt(`How many days to extend for ${name}?\n(Enter full period: 7 for weekly, 28 for monthly)`);
-  if(extra===null) return;
-  const days = parseInt(extra)||defaultDays;
+  const extraWeeks = prompt(`How many extra weeks to add for ${name}?\n(1 for weekly, 4 for monthly)`);
+  if(extraWeeks===null) return;
+  const addWeeks = parseInt(extraWeeks)||1;
 
   const s = students.find(x=>x.id===id);
   if(!s) return;
 
-  // extendedDays stores extra days BEYOND base (base = 6 or 27)
-  // Each extension adds a full new period
-  const newExtended = (parseInt(s.extendedDays||0)) + (days - 1); // -1 because start day is included
+  // extendedDays = number of extra weeks beyond base (1 for Weekly, 4 for Monthly)
+  const newExtended = (parseInt(s.extendedDays||0)) + addWeeks;
 
-  // New joinDate stays same, extendedDays grows
   await setDoc(fyDocRef('batchStudents',id), {extendedDays: newExtended}, {merge:true});
 
-  // Calculate and show new expiry
-  const joined  = parseLocalDate(s.joinDate);
-  const total   = getEffectiveDays({...s, extendedDays: newExtended});
-  const expiry  = new Date(joined);
-  expiry.setDate(joined.getDate()+total);
-  showToast(`${name} extended by ${days} days → new expiry: ${expiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}`);
+  const totalWeeks = getEffectiveWeeks({...s, extendedDays: newExtended});
+  showToast(`${name} extended by ${addWeeks} week${addWeeks>1?'s':''} → ${totalWeeks} weeks total`);
 
   // Reload attendance for current week
   loadWeekAttendance();
@@ -2301,11 +2261,8 @@ window.runStudentSearch = async function(query){
     const presentDocs  = allBatchAtt.filter(d=>isPresentSS(d.records?.[latest.id]));
     const weeksPresent = presentDocs.length;
 
-    const joined   = latest.joinDate ? new Date(latest.joinDate+'T00:00') : null;
-    const baseDays = latest.subscription==='Weekly' ? 7 : 28;
-    const totalDays = baseDays + parseInt(latest.extendedDays||0)*7;
-    const expiry   = joined ? new Date(joined.getTime()+totalDays*86400000) : null;
-    const expired  = !isStudentActive(latest);
+    const totalWeeksNeeded = getEffectiveWeeks(latest);
+    const expired          = !isStudentActive(latest);
 
     // Attendance rows (current period only)
     const attRows = presentDocs.map(d=>{
@@ -2327,11 +2284,9 @@ window.runStudentSearch = async function(query){
       const badge = r.isRenewal
         ? `<span style="font-size:0.58rem;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.1rem 0.4rem;font-family:'Syne',sans-serif;font-weight:700;margin-right:0.4rem">↻ Renewal</span>`
         : (i===0 ? `<span style="font-size:0.58rem;color:var(--blue);background:rgba(106,176,245,0.1);border:1px solid rgba(106,176,245,0.3);padding:0.1rem 0.4rem;font-family:'Syne',sans-serif;font-weight:700;margin-right:0.4rem">First Join</span>` : '');
-      const rJoined  = r.joinDate ? new Date(r.joinDate+'T00:00') : null;
-      const rBase    = r.subscription==='Weekly'?7:28;
-      const rExpiry  = rJoined ? new Date(rJoined.getTime()+(rBase+parseInt(r.extendedDays||0)*7)*86400000) : null;
+      const rTotalWks = getEffectiveWeeks(r);
       return `<div style="display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:0.5rem 1rem;padding:0.5rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.78rem">
-        <div>${badge}<span style="color:var(--text)">${r.joinDate||'—'}</span>${rExpiry?`<span style="color:var(--muted);font-size:0.68rem"> → ${rExpiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span>`:''}</div>
+        <div>${badge}<span style="color:var(--text)">${r.joinDate||'—'}</span><span style="color:var(--muted);font-size:0.68rem"> · ${rTotalWks} wk${rTotalWks>1?'s':''}</span></div>
         <span class="pill ${r.subscription==='Monthly'?'pill-blue':'pill-yellow'}" style="font-size:0.58rem">${r.subscription||'—'}</span>
         <span class="pill ${r.payMode==='Cash'?'pill-yellow':'pill-green'}" style="font-size:0.58rem">${r.payMode||'—'}</span>
         <span style="color:var(--yellow);font-weight:600">₹${parseFloat(r.fee||0).toLocaleString('en-IN')}</span>
@@ -2353,9 +2308,9 @@ window.runStudentSearch = async function(query){
         <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Batch</p><p style="font-size:0.82rem;color:var(--text)">${batch?.name||latest.batchId||'—'}</p></div>
         <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Plan</p><p style="font-size:0.82rem;color:var(--text)">${latest.subscription||'—'}</p></div>
         <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Last Fee</p><p style="font-size:0.82rem;color:var(--yellow)">₹${parseFloat(latest.fee||0).toLocaleString('en-IN')}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Current Period</p><p style="font-size:0.82rem;color:var(--text)">${latest.joinDate||'—'}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Valid Until</p><p style="font-size:0.82rem;color:${expired?'#e57373':'var(--text)'}">${expiry?expiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'}</p></div>
-        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">This Period Attended</p><p style="font-size:0.82rem;color:var(--yellow)">${weeksPresent} week${weeksPresent!==1?'s':''}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Joined</p><p style="font-size:0.82rem;color:var(--text)">${latest.joinDate||'—'}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Progress</p><p style="font-size:0.82rem;color:${expired?'#e57373':'var(--green)'}">${weeksPresent} / ${totalWeeksNeeded} wks${expired?' ✓':''}</p></div>
+        <div><p style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-family:'Syne',sans-serif">Weeks Left</p><p style="font-size:0.82rem;color:${expired?'#e57373':'var(--yellow)'}">${expired?'Done':Math.max(0,totalWeeksNeeded-weeksPresent)}</p></div>
       </div>
       ${records.length>1?`
       <!-- Payment History -->

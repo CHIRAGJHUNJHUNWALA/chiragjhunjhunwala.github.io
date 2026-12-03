@@ -6831,47 +6831,32 @@ function listenBatchStudents(){
 
 /* ══════════════════════════════════════
    AUTO STATUS
-   Weekly  = 7-day calendar window
-   Monthly = attendance-based (4 weeks attended = complete)
+   Both Weekly and Monthly: attendance-based
+   Weekly  = 1 week attended = complete
+   Monthly = 4 weeks attended = complete
+   extendedDays = extra weeks beyond base
 ══════════════════════════════════════ */
+function getBatchEffectiveWeeks(s){
+  return (s.subscription==='Weekly' ? 1 : 4) + parseInt(s.extendedDays||0);
+}
+
 function isBatchStudentActive(s){
   if(!s.joinDate) return false;
-  if(s.subscription === 'Monthly'){
-    return (s.weeksAttended || 0) < 4;
-  }
-  // Weekly: calendar window
-  const joined = new Date(s.joinDate);
-  const days   = 7 + parseInt(s.extendedDays||0);
-  const expiry = new Date(joined);
-  expiry.setDate(joined.getDate() + days);
-  return new Date() <= expiry;
+  return (s.weeksAttended || 0) < getBatchEffectiveWeeks(s);
 }
 
-// For Monthly: returns weeks remaining (0–4). For Weekly: days remaining.
+// Weeks remaining for both types
 function getBatchDaysLeft(s){
   if(!s.joinDate) return 0;
-  if(s.subscription === 'Monthly'){
-    return 4 - (s.weeksAttended || 0);
-  }
-  const joined = new Date(s.joinDate);
-  const days   = 7 + parseInt(s.extendedDays||0);
-  const expiry = new Date(joined);
-  expiry.setDate(joined.getDate() + days);
-  return Math.ceil((expiry - new Date()) / (1000*60*60*24));
+  return getBatchEffectiveWeeks(s) - (s.weeksAttended || 0);
 }
 
-// For Monthly: "X / 4 wks". For Weekly: formatted expiry date.
+// "X / Y wk(s)" progress label
 function getBatchExpiry(s){
   if(!s.joinDate) return '—';
-  if(s.subscription === 'Monthly'){
-    const attended = s.weeksAttended || 0;
-    return `${attended} / 4 wks`;
-  }
-  const joined = new Date(s.joinDate);
-  const days   = 7 + parseInt(s.extendedDays||0);
-  const expiry = new Date(joined);
-  expiry.setDate(joined.getDate() + days);
-  return expiry.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  const total = getBatchEffectiveWeeks(s);
+  const done  = s.weeksAttended || 0;
+  return `${done} / ${total} wk${total>1?'s':''}`;
 }
 
 // Monthly category based on calendar days since joining (for active students)
@@ -6887,7 +6872,7 @@ function renderBatchesView(){
   const total    = batchStudents.length;
   const active        = batchStudents.filter(s=>isBatchStudentActive(s)).length;
   const inactive      = batchStudents.filter(s=>!isBatchStudentActive(s)).length;
-  const weeklyExpiring= batchStudents.filter(s=>{ if(s.subscription==='Monthly') return false; const d=getBatchDaysLeft(s); return d>0&&d<=3; }).length;
+  const weeklyExpiring= batchStudents.filter(s=>s.subscription==='Weekly'&&isBatchStudentActive(s)).length;
   const revenue       = batchStudents.reduce((s,x)=>s+(parseFloat(x.fee)||0),0);
   const needsAttention= batchStudents.filter(s=>s.subscription==='Monthly'&&isBatchStudentActive(s)&&getMonthlyCategory(s)?.label==='>2 Months'? true : false).length;
 
@@ -6895,7 +6880,7 @@ function renderBatchesView(){
     <div class="stat-card"><p class="stat-label">Total Students</p><p class="stat-val red">${total}</p></div>
     <div class="stat-card"><p class="stat-label">Active</p><p class="stat-val green">${active}</p></div>
     <div class="stat-card"><p class="stat-label">Completed</p><p class="stat-val" style="color:#e57373">${inactive}</p></div>
-    <div class="stat-card"><p class="stat-label">Weekly Expiring Soon</p><p class="stat-val yellow">${weeklyExpiring}</p></div>
+    <div class="stat-card"><p class="stat-label">Active Weekly</p><p class="stat-val yellow">${weeklyExpiring}</p></div>
     <div class="stat-card"><p class="stat-label">Monthly Needs Attention</p><p class="stat-val" style="color:#e57373">${needsAttention}</p></div>
     <div class="stat-card"><p class="stat-label">Total Fees</p><p class="stat-val green">₹${revenue.toLocaleString('en-IN')}</p></div>
   `;
@@ -6926,13 +6911,9 @@ function renderBatchesView(){
     const isMonthly  = s.subscription === 'Monthly';
     const left       = getBatchDaysLeft(s);
     let expiryColor, expiryText;
-    if(isMonthly){
-      expiryColor = left<=0 ? '#e57373' : 'var(--muted)';
-      expiryText  = left<=0 ? 'Complete ✓' : getBatchExpiry(s);
-    } else {
-      expiryColor = left<=0?'#e57373':left<=3?'var(--orange)':'var(--muted)';
-      expiryText  = left<=0?'Expired':left<=3?`⚡ ${left}d left`:getBatchExpiry(s);
-    }
+    // Both types: attendance-based
+    expiryColor = left<=0 ? '#e57373' : 'var(--muted)';
+    expiryText  = left<=0 ? 'Complete ✓' : getBatchExpiry(s);
     // Category badge for active Monthly students
     let catBadge = '';
     if(isMonthly && left > 0){
