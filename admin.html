@@ -1128,7 +1128,7 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       <div class="filter-tabs" id="adminEnqBatchFilter" style="margin-bottom:0.75rem"></div>
       <div style="margin-bottom:0.75rem;position:relative;max-width:320px">
         <svg viewBox="0 0 24 24" style="position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="adminEnqSearch" type="text" placeholder="Search by name or phone…" oninput="_aeqSearch=this.value.trim();renderAdminEnquiries()"
+        <input id="adminEnqSearch" type="text" placeholder="Search by name or phone…" oninput="searchAdminEnq(this.value)"
           style="width:100%;padding:0.55rem 0.75rem 0.55rem 2.25rem;background:var(--bg2);border:1px solid var(--border);color:var(--text);font-size:0.8rem;font-family:'Syne',sans-serif;outline:none;box-sizing:border-box">
       </div>
       <div id="adminEnqTable"></div>
@@ -3013,6 +3013,7 @@ window.loadAdminEnquiries = function(){
   if(!_aeqUnsub) listenAdminEnquiries();
   else renderAdminEnquiries();
 };
+window.searchAdminEnq = function(q){ _aeqSearch=q.trim(); renderAdminEnquiries(); };
 
 function _aeqBatchOptions(selectedId){
   const STATIC = [
