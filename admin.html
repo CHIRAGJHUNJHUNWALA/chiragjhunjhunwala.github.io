@@ -1125,7 +1125,12 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       </div>
       <div class="stats-grid" id="adminEnqStats" style="margin-bottom:1.5rem"></div>
       <div class="filter-tabs" id="adminEnqStatusFilter" style="margin-bottom:0.5rem"></div>
-      <div class="filter-tabs" id="adminEnqBatchFilter"></div>
+      <div class="filter-tabs" id="adminEnqBatchFilter" style="margin-bottom:0.75rem"></div>
+      <div style="margin-bottom:0.75rem;position:relative;max-width:320px">
+        <svg viewBox="0 0 24 24" style="position:absolute;left:0.75rem;top:50%;transform:translateY(-50%);width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="adminEnqSearch" type="text" placeholder="Search by name or phone…" oninput="_aeqSearch=this.value.trim();renderAdminEnquiries()"
+          style="width:100%;padding:0.55rem 0.75rem 0.55rem 2.25rem;background:var(--bg2);border:1px solid var(--border);color:var(--text);font-size:0.8rem;font-family:'Syne',sans-serif;outline:none;box-sizing:border-box">
+      </div>
       <div id="adminEnqTable"></div>
     </div>
 
@@ -2915,6 +2920,7 @@ function listenRegistrations(){
 let adminEnquiries = [];
 let _aeqStatus = 'all';
 let _aeqBatch  = 'all';
+let _aeqSearch = '';
 let _aeqUnsub  = null;
 
 function listenAdminEnquiries(){
@@ -2953,6 +2959,10 @@ function renderAdminEnquiries(){
 
   if(_aeqStatus!=='all') data=data.filter(e=>e.status===_aeqStatus);
   if(_aeqBatch!=='all')  data=data.filter(e=>e.batchId===_aeqBatch);
+  if(_aeqSearch){
+    const q=_aeqSearch.toLowerCase();
+    data=data.filter(e=>(e.phone||'').includes(q)||(e.name||'').toLowerCase().includes(q));
+  }
 
   if(!data.length){
     document.getElementById('adminEnqTable').innerHTML='<p style="color:var(--muted);text-align:center;padding:3rem;font-size:0.85rem">No enquiries found</p>';
