@@ -259,6 +259,9 @@ tr:hover td{background:rgba(255,255,255,0.02)}
         <div class="nav-item" onclick="showView('revenue');loadRevenue()">
           <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Revenue
         </div>
+        <div class="nav-item" onclick="showView('myPayments');loadMyPayments()">
+          <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>My Payments
+        </div>
       </div>
       <!-- WORKSHOP ARTIST NAV -->
       <div id="workshopNav" style="display:none">
@@ -444,6 +447,23 @@ tr:hover td{background:rgba(255,255,255,0.02)}
       </div>
       <div id="studentSearchResults">
         <p style="color:var(--muted);font-size:0.85rem">Start typing a name or phone number above.</p>
+      </div>
+    </div>
+
+    <!-- MY PAYMENTS VIEW -->
+    <div class="view" id="view-myPayments">
+      <div class="page-header">
+        <div><h1 class="page-title">My Payments</h1><p class="page-sub">Your earnings and settlement history</p></div>
+      </div>
+      <!-- Summary cards -->
+      <div class="stats-grid" id="myPayStatsGrid" style="margin-bottom:2rem"></div>
+      <!-- Payment history -->
+      <div class="section-bar"><span class="section-bar-title">Payment History</span></div>
+      <div class="table-wrap" style="overflow-x:auto">
+        <table style="min-width:520px"><thead><tr>
+          <th>Date</th><th>Amount</th><th>Note</th><th>Registered By</th>
+        </tr></thead>
+        <tbody id="myPayHistoryTable"></tbody></table>
       </div>
     </div>
 
@@ -2410,6 +2430,62 @@ window.loadRevenue = function(batchId){
     </div>`;
   }
   document.getElementById('revTable').innerHTML = html;
+};
+
+/* ══════════════════════════════════════
+   MY PAYMENTS
+══════════════════════════════════════ */
+window.loadMyPayments = async function(){
+  const statsEl   = document.getElementById('myPayStatsGrid');
+  const historyEl = document.getElementById('myPayHistoryTable');
+  statsEl.innerHTML   = '<p style="color:var(--muted);font-size:0.82rem;padding:1rem 0">Loading…</p>';
+  historyEl.innerHTML = '';
+
+  // 1. Revenue share % from settings
+  let sharePct = 70; // default
+  try {
+    const settSnap = await getDoc(doc(db,'settings','trainerPayShare'));
+    if(settSnap.exists()) sharePct = parseFloat(settSnap.data().sharePct||70);
+  } catch(e){ /* use default */ }
+
+  // 2. Total revenue = sum of fees for all students in my batches
+  const myBatchIds = currentArtist.batches.map(b=>b.id);
+  const myStudents = students.filter(s => myBatchIds.includes(s.batchId));
+  // Latest record per phone (avoid counting renewals twice)
+  const latestByPh = {};
+  for(const s of myStudents){
+    const ph = s.phone||s.id;
+    if(!latestByPh[ph]||(s.joinDate||'')>(latestByPh[ph].joinDate||'')) latestByPh[ph]=s;
+  }
+  const totalRevenue = Object.values(latestByPh).reduce((sum,s)=>sum+parseFloat(s.fee||0),0);
+  const myShare      = totalRevenue * (sharePct/100);
+
+  // 3. Payments already made to me
+  const paySnap = await getDocs(query(fyCol('trainerPayments'), where('artistId','==',currentArtist.user)));
+  const payments = paySnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const totalPaid = payments.reduce((sum,p)=>sum+parseFloat(p.amount||0),0);
+  const balance   = myShare - totalPaid;
+
+  // 4. Render summary cards
+  statsEl.innerHTML = [
+    {label:'Total Student Revenue', val:'₹'+totalRevenue.toLocaleString('en-IN'), cls:''},
+    {label:`My Share (${sharePct}%)`, val:'₹'+Math.round(myShare).toLocaleString('en-IN'), cls:'yellow'},
+    {label:'Total Paid to Me',       val:'₹'+totalPaid.toLocaleString('en-IN'),   cls:'green'},
+    {label:'Balance Due',            val:'₹'+Math.round(balance).toLocaleString('en-IN'), cls: balance>0?'red':'green'},
+  ].map(c=>`<div class="stat-card">
+    <p class="stat-label">${c.label}</p>
+    <p class="stat-val ${c.cls}">${c.val}</p>
+  </div>`).join('');
+
+  // 5. Payment history
+  historyEl.innerHTML = payments.length
+    ? payments.map(p=>`<tr>
+        <td style="font-size:0.82rem;color:var(--muted)">${p.date ? new Date(p.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '—'}</td>
+        <td style="color:var(--green);font-weight:500">₹${parseFloat(p.amount||0).toLocaleString('en-IN')}</td>
+        <td style="color:var(--mid);font-size:0.8rem">${p.note||'—'}</td>
+        <td style="font-size:0.75rem;color:var(--muted)">${p.paidBy||'Admin'}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:2rem">No payments recorded yet</td></tr>';
 };
 
 window.showView = function(id){

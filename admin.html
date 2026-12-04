@@ -318,6 +318,10 @@ tr:hover td{background:rgba(255,255,255,0.02)}
         <span id="artistPayPendingBadge" class="badge" style="display:none">0</span>
       </div>
       <div class="nav-section-title">Regular Batches</div>
+      <div class="nav-item" onclick="showView('trainerSettlements');loadTrainerSettlements()">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Trainer Settlements
+        <span id="trainerBalanceBadge" class="badge" style="display:none">0</span>
+      </div>
       <div class="nav-item" onclick="showView('batches')">
         <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>All Batches
       </div>
@@ -495,6 +499,74 @@ tr:hover td{background:rgba(255,255,255,0.02)}
         </button>
       </div>
       <div id="adminAccountsList"></div>
+    </div>
+
+    <!-- TRAINER SETTLEMENTS -->
+    <div class="view" id="view-trainerSettlements">
+      <div class="page-header">
+        <div><h1 class="page-title">Trainer Settlements</h1><p class="page-sub">Revenue share payouts to batch trainers</p></div>
+        <button class="btn btn-outline btn-sm" onclick="openTrainerShareSetting()" style="border-color:rgba(245,230,66,0.4);color:var(--yellow)">
+          <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Set Share %
+        </button>
+      </div>
+      <div class="stats-grid" id="tsGlobalStats" style="margin-bottom:1.5rem"></div>
+      <div id="tsTrainerCards"></div>
+    </div>
+
+    <!-- TRAINER SHARE SETTING MODAL -->
+    <div class="modal-backdrop" id="trainerShareModal">
+      <div class="modal" style="max-width:380px;width:100%">
+        <div class="modal-head">
+          <h2 class="modal-title">Revenue Share Setting</h2>
+          <button class="modal-close" onclick="closeModal('trainerShareModal')">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Trainer Share % <span style="color:var(--muted);font-weight:300;font-size:0.75em">(applied to all trainers)</span></label>
+            <input type="number" id="trainerSharePctInput" min="0" max="100" placeholder="e.g. 70" class="form-input">
+            <p style="font-size:0.72rem;color:var(--muted);margin-top:0.5rem">e.g. 70 means trainer gets 70% of all fees collected in their batches</p>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" onclick="closeModal('trainerShareModal')">Cancel</button>
+          <button class="btn btn-red" onclick="saveTrainerSharePct()">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- REGISTER TRAINER PAYMENT MODAL -->
+    <div class="modal-backdrop" id="trainerPayModal">
+      <div class="modal" style="max-width:420px;width:100%">
+        <div class="modal-head">
+          <h2 class="modal-title">Register Payment</h2>
+          <p id="trainerPayModalSub" style="font-size:0.72rem;color:var(--muted);margin-top:0.2rem"></p>
+          <button class="modal-close" onclick="closeModal('trainerPayModal')">✕</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="trainerPayArtistId">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Amount Paid ₹ *</label>
+              <input type="number" id="trainerPayAmount" placeholder="e.g. 15000" class="form-input">
+            </div>
+            <div class="form-group">
+              <label>Date *</label>
+              <input type="date" id="trainerPayDate" style="color-scheme:dark" class="form-input">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Note <span style="color:var(--muted);font-weight:300;font-size:0.75em">(optional)</span></label>
+            <input type="text" id="trainerPayNote" placeholder="e.g. November settlement" class="form-input">
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" onclick="closeModal('trainerPayModal')">Cancel</button>
+          <button class="btn btn-red" onclick="saveTrainerPayment()">
+            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Register Payment
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- ARTISTS -->
@@ -1366,6 +1438,18 @@ tr:hover td{background:rgba(255,255,255,0.02)}
           <th>Artist</th><th>Workshop Date</th><th>Revenue</th><th>Artist Payout</th><th>Studio</th><th>Mode</th><th>Status</th><th>Paid On</th>
         </tr></thead>
         <tbody id="artistPayTableAll"></tbody></table>
+      </div>
+
+      <!-- TRAINER PAYOUTS -->
+      <div style="padding:0.6rem 1rem;background:rgba(106,176,245,0.06);border:1px solid rgba(106,176,245,0.2);border-bottom:none;display:flex;align-items:center;gap:0.6rem">
+        <span style="width:8px;height:8px;border-radius:50%;background:#6ab0f5;display:inline-block"></span>
+        <span style="font-size:0.68rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#6ab0f5;font-family:'Syne',sans-serif" id="trainerPayAllLabel">Trainer Payouts</span>
+      </div>
+      <div class="table-wrap" style="margin-bottom:2rem;overflow-x:auto">
+        <table style="min-width:520px"><thead><tr>
+          <th>Trainer</th><th>Date</th><th>Amount</th><th>Note</th><th>Paid By</th>
+        </tr></thead>
+        <tbody id="trainerPayTableAll"></tbody></table>
       </div>
     </div>
 
@@ -2704,6 +2788,7 @@ function fyExp(){   return expenses.filter(e=>inFY(parseAnyDate(e.date||e.timest
 function fyStaff(){ return staffPayments.filter(p=>inFY(parseAnyDate(p.date||p.timestamp))); }
 function fyRent(){  return rentals.filter(r=>inFY(parseAnyDate(r.date))); }
 function fySettle(){ return Object.values(wsSettlements).filter(x=>inFY(parseAnyDate(x.settledAt||x.date))); }
+function fyTrainerPay(){ return trainerPaymentsAll.filter(p=>inFY(parseAnyDate(p.date))); }
 
 async function initFY(){
   try{
@@ -2753,16 +2838,26 @@ async function initApp(){
 
 /* Start / restart all FY-dependent listeners — called after FY is set or changed */
 let _unsubRentals=null, _unsubSchedule=null, _unsubBatchStudents=null,
-    _unsubStaff=null, _unsubExpenses=null, _unsubStudioEnq=null;
+    _unsubStaff=null, _unsubExpenses=null, _unsubStudioEnq=null, _unsubTrainerPay=null;
+
+let trainerPaymentsAll = [];
+function listenTrainerPayments(){
+  return onSnapshot(fyCol('trainerPayments'), snap=>{
+    trainerPaymentsAll = snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(document.getElementById('view-payments')?.classList.contains('active')) renderAllPayments();
+    if(document.getElementById('view-trainerSettlements')?.classList.contains('active')) loadTrainerSettlements();
+  });
+}
 
 async function startListeners(){
   // Unsubscribe any existing FY-dependent listeners
-  [_unsubRentals,_unsubSchedule,_unsubBatchStudents,_unsubStaff,_unsubExpenses,_unsubStudioEnq]
+  [_unsubRentals,_unsubSchedule,_unsubBatchStudents,_unsubStaff,_unsubExpenses,_unsubStudioEnq,_unsubTrainerPay]
     .forEach(u=>{ try{if(u)u()}catch(e){} });
   showToast('Loading data…');
-  _unsubStaff     = listenStaffPayments();
-  _unsubExpenses  = listenExpenses();
-  _unsubStudioEnq = listenStudioEnquiries();
+  _unsubStaff      = listenStaffPayments();
+  _unsubExpenses   = listenExpenses();
+  _unsubStudioEnq  = listenStudioEnquiries();
+  _unsubTrainerPay = listenTrainerPayments();
   await Promise.all([listenWorkshops(), listenRegistrations(), loadWsSettlements()]);
   _unsubBatchStudents = listenBatchStudents();
   _unsubSchedule      = listenSchedule();
@@ -6145,11 +6240,12 @@ function renderAllPayments(){
                     + fyRents.filter(r=>r.payMode==='Online').reduce((s,r)=>s+parseFloat(r.amount||0),0);
 
   // Expenses (FY filtered)
-  const staffTotal  = fyStaffs.reduce((s,p)=>s+parseFloat(p.amount||0),0);
-  const expTotal    = fyExps.reduce((s,e)=>s+parseFloat(e.amount||0),0);
-  const artistTotal = fySettles.reduce((s,x)=>s+(x.artistPayout||0),0);
-  const totalExpAll = staffTotal + expTotal + artistTotal;
-  const netPL       = totalRev - totalExpAll;
+  const staffTotal   = fyStaffs.reduce((s,p)=>s+parseFloat(p.amount||0),0);
+  const expTotal     = fyExps.reduce((s,e)=>s+parseFloat(e.amount||0),0);
+  const artistTotal  = fySettles.reduce((s,x)=>s+(x.artistPayout||0),0);
+  const trainerTotal = fyTrainerPay().reduce((s,p)=>s+parseFloat(p.amount||0),0);
+  const totalExpAll  = staffTotal + expTotal + artistTotal + trainerTotal;
+  const netPL        = totalRev - totalExpAll;
 
   // GST and TDS (FY filtered)
   const gstTotal    = fySettles.reduce((s,x)=>s+(x.gstAmount||0),0);
@@ -6170,7 +6266,7 @@ function renderAllPayments(){
     <div class="stat-card"><p class="stat-label">Workshop Revenue</p><p class="stat-val red">₹${wsRev.toLocaleString('en-IN')}</p><p class="stat-meta">${registrations.length} registrations</p></div>
     <div class="stat-card"><p class="stat-label">Batch Revenue</p><p class="stat-val" style="color:var(--green)">₹${batchRev.toLocaleString('en-IN')}</p><p class="stat-meta">${batchStudents.length} students</p></div>
     <div class="stat-card"><p class="stat-label">Studio Revenue</p><p class="stat-val" style="color:#6ab0f5">₹${rentalRev.toLocaleString('en-IN')}</p><p class="stat-meta">₹${rentalPend.toLocaleString('en-IN')} pending</p></div>
-    <div class="stat-card"><p class="stat-label">Total Expenses</p><p class="stat-val" style="color:#e57373">₹${totalExpAll.toLocaleString('en-IN')}</p><p class="stat-meta">Staff · Expenses · Artists</p></div>
+    <div class="stat-card"><p class="stat-label">Total Expenses</p><p class="stat-val" style="color:#e57373">₹${totalExpAll.toLocaleString('en-IN')}</p><p class="stat-meta">Staff · Expenses · Artists · Trainers</p></div>
     <div class="stat-card"><p class="stat-label">Net P&amp;L (All Time)</p><p class="stat-val" style="color:${netPL>=0?'var(--green)':'#e57373'}">${netPL>=0?'+':''}₹${Math.abs(netPL).toLocaleString('en-IN')}</p></div>
     ${gstTotal>0?`<div class="stat-card" style="border-color:rgba(106,176,245,0.3)"><p class="stat-label" style="color:#6ab0f5">GST Collected</p><p class="stat-val" style="color:#6ab0f5">₹${gstTotal.toLocaleString('en-IN')}</p><p class="stat-meta">Payable to govt · enter as expense when remitted</p></div>`:''}
     ${tdsTotal>0?`<div class="stat-card" style="border-color:rgba(106,176,245,0.3)"><p class="stat-label" style="color:#6ab0f5">TDS Collected</p><p class="stat-val" style="color:#6ab0f5">₹${tdsTotal.toLocaleString('en-IN')}</p><p class="stat-meta">Payable to govt · enter as expense when remitted</p></div>`:''}
@@ -6182,7 +6278,20 @@ function renderAllPayments(){
   document.getElementById('rentalPayLabel').textContent   = `Studio Rentals · ${rentals.length}`;
   document.getElementById('staffPayLabel').textContent    = `Staff Payments · ${staffPayments.length} · ₹${staffTotal.toLocaleString('en-IN')}`;
   document.getElementById('expensesLabel').textContent    = `Studio Expenses · ${expenses.length} · ₹${expTotal.toLocaleString('en-IN')}`;
-  document.getElementById('artistPayAllLabel').textContent= `Artist Payouts · ${Object.values(wsSettlements).length} workshops · ₹${artistTotal.toLocaleString('en-IN')}`;
+  document.getElementById('artistPayAllLabel').textContent    = `Artist Payouts · ${Object.values(wsSettlements).length} workshops · ₹${artistTotal.toLocaleString('en-IN')}`;
+  document.getElementById('trainerPayAllLabel').textContent   = `Trainer Payouts · ${fyTrainerPay().length} payments · ₹${trainerTotal.toLocaleString('en-IN')}`;
+  document.getElementById('trainerPayTableAll').innerHTML = fyTrainerPay().length
+    ? fyTrainerPay().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(p=>{
+        const a = ARTIST_ROSTER.find(x=>x.user===p.artistId);
+        return `<tr>
+          <td style="font-weight:500;color:var(--text)">${a?.name||p.artistId}</td>
+          <td style="font-size:0.75rem;color:var(--muted)">${p.date||'—'}</td>
+          <td style="color:var(--yellow);font-weight:500">₹${parseFloat(p.amount||0).toLocaleString('en-IN')}</td>
+          <td style="font-size:0.75rem;color:var(--mid)">${p.note||'—'}</td>
+          <td style="font-size:0.72rem;color:var(--muted)">${p.paidBy||'Admin'}</td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">No trainer payments yet</td></tr>';
 
   // Workshop payments table
   document.getElementById('wsPayTable').innerHTML = wsData.length
@@ -9821,6 +9930,160 @@ window.showToast = function(msg,type='success'){
 document.addEventListener('DOMContentLoaded',()=>{
   if(sessionStorage.getItem('ths_auth')==='1') initApp();
 });
+
+/* ══════════════════════════════════════
+   TRAINER SETTLEMENTS
+══════════════════════════════════════ */
+let _trainerPayShare = 70; // default %
+
+window.loadTrainerSettlements = async function(){
+  document.getElementById('tsGlobalStats').innerHTML  = '<p style="color:var(--muted);font-size:0.82rem;padding:0.5rem 0">Loading…</p>';
+  document.getElementById('tsTrainerCards').innerHTML = '';
+
+  // 1. Revenue share %
+  try {
+    const ss = await getDoc(doc(db,'settings','trainerPayShare'));
+    if(ss.exists()) _trainerPayShare = parseFloat(ss.data().sharePct||70);
+  } catch(e){}
+
+  // 2. Load batchDefs if not yet loaded
+  if(!batchDefs.length) await loadBatchDefs();
+
+  // 3. Load all trainer payments for this FY
+  let allTrPayments = [];
+  try {
+    const pSnap = await getDocs(fyCol('trainerPayments'));
+    allTrPayments = pSnap.docs.map(d=>({id:d.id,...d.data()}));
+  } catch(e){}
+
+  // 4. Build trainer list (roster members who are trainers)
+  const trainers = ARTIST_ROSTER.filter(a=>a.role==='trainer'||a.role==='both');
+
+  // 5. Per-trainer stats
+  let totalBalance = 0;
+  const cards = trainers.map(a=>{
+    const myBatchIds = batchDefs.filter(b=>(b.trainer||'').toLowerCase()===a.name.toLowerCase()).map(b=>b.id||b.batchId);
+    const myStudents = batchStudents.filter(s=>myBatchIds.includes(s.batchId));
+    // Latest per phone
+    const latestByPh = {};
+    for(const s of myStudents){
+      const ph=s.phone||s.id;
+      if(!latestByPh[ph]||(s.joinDate||'')>(latestByPh[ph].joinDate||'')) latestByPh[ph]=s;
+    }
+    const totalRevenue = Object.values(latestByPh).reduce((sum,s)=>sum+parseFloat(s.fee||0),0);
+    const myShare      = totalRevenue * (_trainerPayShare/100);
+    const payments     = allTrPayments.filter(p=>p.artistId===a.user).sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+    const totalPaid    = payments.reduce((sum,p)=>sum+parseFloat(p.amount||0),0);
+    const balance      = myShare - totalPaid;
+    totalBalance += balance;
+
+    const batches = batchDefs.filter(b=>(b.trainer||'').toLowerCase()===a.name.toLowerCase());
+
+    return `<div style="background:var(--bg2);border:1px solid ${balance>0?'rgba(229,115,115,0.3)':'var(--border)'};padding:1.5rem;margin-bottom:1.25rem">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem">
+        <div>
+          <p style="font-weight:600;color:var(--text);font-size:1rem">${a.name}</p>
+          <p style="font-size:0.68rem;color:var(--muted);margin-top:0.2rem">${batches.map(b=>b.name+(b.time?' · '+b.time:'')).join(' &nbsp;|&nbsp; ')}</p>
+        </div>
+        <button onclick="openRegisterTrainerPayment('${a.user}','${a.name.replace(/'/g,"\\'")}',${Math.round(balance)})"
+          style="font-size:0.68rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--yellow);background:rgba(245,230,66,0.1);border:1px solid rgba(245,230,66,0.3);padding:0.4rem 0.9rem;cursor:pointer;font-family:'Syne',sans-serif;white-space:nowrap">
+          + Register Payment
+        </button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0.75rem;margin-bottom:${payments.length?'1.25rem':'0'}">
+        ${[
+          {l:'Student Revenue',               v:'₹'+totalRevenue.toLocaleString('en-IN'), c:''},
+          {l:'Share ('+_trainerPayShare+'%)', v:'₹'+Math.round(myShare).toLocaleString('en-IN'), c:'var(--yellow)'},
+          {l:'Total Paid',                    v:'₹'+totalPaid.toLocaleString('en-IN'), c:'var(--green)'},
+          {l:'Balance Due',                   v:'₹'+Math.round(balance).toLocaleString('en-IN'), c:balance>100?'#e57373':balance<-100?'var(--green)':'var(--muted)'},
+        ].map(x=>`<div style="background:var(--bg3);padding:0.9rem 1rem;border:1px solid var(--border)">
+          <p style="font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);margin-bottom:0.3rem;font-family:'Syne',sans-serif">${x.l}</p>
+          <p style="font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:0.04em;color:${x.c||'var(--text)'}">${x.v}</p>
+        </div>`).join('')}
+      </div>
+      ${payments.length ? `<div>
+        <p style="font-size:0.6rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);margin-bottom:0.6rem;font-family:'Syne',sans-serif">Payment History</p>
+        <div style="display:flex;flex-direction:column;gap:0.35rem">
+          ${payments.map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0.75rem;background:rgba(92,184,122,0.05);border:1px solid rgba(92,184,122,0.15);font-size:0.78rem;gap:1rem;flex-wrap:wrap">
+            <span style="color:var(--muted)">${p.date?new Date(p.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—'}</span>
+            <span style="color:var(--green);font-weight:500">₹${parseFloat(p.amount||0).toLocaleString('en-IN')}</span>
+            <span style="color:var(--mid);flex:1;min-width:80px">${p.note||''}</span>
+            <button onclick="deleteTrainerPayment('${p.id}','${a.user}')" style="font-size:0.6rem;color:#e57373;background:rgba(229,115,115,0.1);border:1px solid rgba(229,115,115,0.25);padding:0.2rem 0.5rem;cursor:pointer;font-family:'Syne',sans-serif">✕ Delete</button>
+          </div>`).join('')}
+        </div>
+      </div>` : ''}
+    </div>`;
+  });
+
+  // Global stats
+  document.getElementById('tsGlobalStats').innerHTML = [
+    {l:'Revenue Share',         v:_trainerPayShare+'%',                        c:'var(--yellow)'},
+    {l:'Trainers',              v:trainers.length,                              c:''},
+    {l:'Total Balance Due',     v:'₹'+Math.round(totalBalance).toLocaleString('en-IN'), c:totalBalance>0?'#e57373':'var(--green)'},
+  ].map(x=>`<div class="stat-card"><p class="stat-label">${x.l}</p><p class="stat-val" style="color:${x.c||'var(--text)'}">${x.v}</p></div>`).join('');
+
+  // Update nav badge
+  const badge = document.getElementById('trainerBalanceBadge');
+  if(badge){ badge.style.display = totalBalance>0?'':'none'; badge.textContent=trainers.filter((_,i)=>true).length; }
+
+  document.getElementById('tsTrainerCards').innerHTML = cards.length
+    ? cards.join('')
+    : '<p style="color:var(--muted);font-size:0.85rem;padding:2rem 0">No batch trainers found in roster. Add artists with role "Trainer" or "Both".</p>';
+};
+
+window.openTrainerShareSetting = async function(){
+  document.getElementById('trainerSharePctInput').value = _trainerPayShare;
+  openModal('trainerShareModal');
+};
+
+window.saveTrainerSharePct = async function(){
+  const pct = parseFloat(document.getElementById('trainerSharePctInput').value);
+  if(isNaN(pct)||pct<0||pct>100){ showToast('Enter a valid % (0–100)','error'); return; }
+  try {
+    await setDoc(doc(db,'settings','trainerPayShare'),{sharePct:pct},{merge:true});
+    _trainerPayShare = pct;
+    showToast(`Revenue share set to ${pct}%`);
+    closeModal('trainerShareModal');
+    loadTrainerSettlements();
+  } catch(e){ showToast('Failed to save: '+e.message,'error'); }
+};
+
+window.openRegisterTrainerPayment = function(artistId, artistName, suggestedBalance){
+  document.getElementById('trainerPayArtistId').value = artistId;
+  document.getElementById('trainerPayModalSub').textContent = artistName + (suggestedBalance>0 ? ` · Balance: ₹${suggestedBalance.toLocaleString('en-IN')}` : '');
+  document.getElementById('trainerPayAmount').value  = suggestedBalance>0?suggestedBalance:'';
+  document.getElementById('trainerPayNote').value    = '';
+  document.getElementById('trainerPayDate').value    = new Date().toISOString().slice(0,10);
+  openModal('trainerPayModal');
+};
+
+window.saveTrainerPayment = async function(){
+  const artistId = document.getElementById('trainerPayArtistId').value;
+  const amount   = parseFloat(document.getElementById('trainerPayAmount').value);
+  const date     = document.getElementById('trainerPayDate').value;
+  const note     = document.getElementById('trainerPayNote').value.trim();
+  if(!amount||amount<=0){ showToast('Enter a valid amount','error'); return; }
+  if(!date){ showToast('Select a date','error'); return; }
+  try {
+    await setDoc(doc(fyCol('trainerPayments')),{
+      artistId, amount, date, note,
+      paidBy:'Admin',
+      createdAt: Date.now(),
+    });
+    showToast('Payment registered ✓');
+    closeModal('trainerPayModal');
+    loadTrainerSettlements();
+  } catch(e){ showToast('Error: '+e.message,'error'); }
+};
+
+window.deleteTrainerPayment = async function(payId, artistId){
+  if(!confirm('Delete this payment record?')) return;
+  try {
+    await deleteDoc(fyDocRef('trainerPayments',payId));
+    showToast('Payment deleted');
+    loadTrainerSettlements();
+  } catch(e){ showToast('Error: '+e.message,'error'); }
+};
 </script>
 
 <!-- PRINT — outside module so onclick works -->
